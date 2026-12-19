@@ -13,6 +13,7 @@ import { AppCardMenu } from '../components/AppCardMenu'
 import { CircularGauge } from '../components/CircularGauge'
 import { DockraLogo } from '../components/DockraLogo'
 import { DockerLiveStatsModal } from '../components/DockerLiveStatsModal'
+import { FilesAppLogo } from '../components/FilesAppLogo'
 import { FilesManagerModal } from '../components/FilesManagerModal'
 import { ManageAppModal } from '../components/ManageAppModal'
 import {
@@ -380,9 +381,7 @@ export function DashboardPage({
                 onClick={() => setFilesOpen(true)}
                 className="group relative rounded-2xl border border-[#24324a] bg-[#111827]/90 hover:border-[#334666] hover:bg-[#151e32]/90 p-6 flex flex-col items-center justify-center min-h-[168px] transition-colors cursor-pointer"
               >
-                <div className="h-14 w-14 rounded-2xl bg-[#2563eb] flex items-center justify-center text-white font-bold text-lg shadow-lg">
-                  FL
-                </div>
+                <FilesAppLogo size={56} className="shadow-lg" />
                 <span className="mt-4 text-sm font-medium text-slate-100">
                   Files
                 </span>
