@@ -2,14 +2,17 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'reac
 import {
   ChevronRight,
   Download,
+  FilePlus,
   Film,
   Folder,
   FolderPlus,
+  FolderUp,
   HardDrive,
   Layers,
   LayoutGrid,
   List,
   Plus,
+  RefreshCw,
   Upload,
   Usb,
   X,
@@ -86,6 +89,8 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
   const [createMenuOpen, setCreateMenuOpen] = useState(false)
   const [newFolderMode, setNewFolderMode] = useState(false)
   const [newFolderName, setNewFolderName] = useState('')
+  const [newFileMode, setNewFileMode] = useState(false)
+  const [newFileName, setNewFileName] = useState('')
   const [renameTarget, setRenameTarget] = useState<FileEntry | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
   const [contextMenu, setContextMenu] = useState<{
@@ -93,11 +98,15 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
     x: number
     y: number
   } | null>(null)
+  const [emptyMenu, setEmptyMenu] = useState<{ x: number; y: number } | null>(
+    null,
+  )
   const [copiedToast, setCopiedToast] = useState(false)
   const [previewImage, setPreviewImage] = useState<FileEntry | null>(null)
   const [editingFile, setEditingFile] = useState<FileEntry | null>(null)
   const [error, setError] = useState<string | null>(null)
   const uploadRef = useRef<HTMLInputElement>(null)
+  const folderUploadRef = useRef<HTMLInputElement>(null)
 
   const loadDir = useCallback(async (path?: string) => {
     setError(null)
@@ -128,18 +137,25 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
     if (!open || previewImage || editingFile) return
     const onEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (contextMenu) setContextMenu(null)
-        else onClose()
+        if (contextMenu || emptyMenu) {
+          setContextMenu(null)
+          setEmptyMenu(null)
+        } else {
+          onClose()
+        }
       }
     }
-    const onClick = () => setContextMenu(null)
+    const onClick = () => {
+      setContextMenu(null)
+      setEmptyMenu(null)
+    }
     window.addEventListener('keydown', onEsc)
     window.addEventListener('click', onClick)
     return () => {
       window.removeEventListener('keydown', onEsc)
       window.removeEventListener('click', onClick)
     }
-  }, [open, previewImage, editingFile, contextMenu, onClose])
+  }, [open, previewImage, editingFile, contextMenu, emptyMenu, onClose])
 
   if (!open) return null
 
@@ -155,6 +171,33 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
       loadDir(currentPath)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to create folder')
+    }
+  }
+
+  async function handleCreateFile() {
+    const name = newFileName.trim()
+    if (!name) return
+    try {
+      const created = await apiFetch<{ path: string; name: string }>(
+        '/api/files/file',
+        {
+          method: 'POST',
+          body: JSON.stringify({ parent: currentPath, name }),
+        },
+      )
+      setNewFileName('')
+      setNewFileMode(false)
+      await loadDir(currentPath)
+      setEditingFile({
+        name: created.name,
+        path: created.path,
+        is_dir: false,
+        size: 0,
+        item_count: null,
+        ext: name.split('.').pop()?.toUpperCase() ?? 'TXT',
+      })
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to create file')
     }
   }
 
@@ -233,10 +276,21 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
 
   function openContextMenu(entry: FileEntry, clientX: number, clientY: number) {
     setSelected(entry)
+    setEmptyMenu(null)
     const maxX = Math.max(12, window.innerWidth - 190)
     const maxY = Math.max(12, window.innerHeight - 260)
     setContextMenu({
       entry,
+      x: Math.min(clientX, maxX),
+      y: Math.min(clientY, maxY),
+    })
+  }
+
+  function openEmptyMenu(clientX: number, clientY: number) {
+    setContextMenu(null)
+    const maxX = Math.max(12, window.innerWidth - 200)
+    const maxY = Math.max(12, window.innerHeight - 230)
+    setEmptyMenu({
       x: Math.min(clientX, maxX),
       y: Math.min(clientY, maxY),
     })
@@ -371,6 +425,14 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
                   onChange={handleUpload}
                   className="hidden"
                 />
+                <input
+                  ref={folderUploadRef}
+                  type="file"
+                  multiple
+                  webkitdirectory=""
+                  onChange={handleUpload}
+                  className="hidden"
+                />
 
                 <Popover
                   open={createMenuOpen}
@@ -473,6 +535,30 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
               </div>
             )}
 
+            {newFileMode && (
+              <div className="px-7 pb-3 flex items-center gap-2">
+                <input
+                  type="text"
+                  autoFocus
+                  placeholder="New file name (e.g. notes.txt)..."
+                  value={newFileName}
+                  onChange={(e) => setNewFileName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleCreateFile()}
+                  className="h-8 w-64 rounded-lg border border-[#24324a] bg-[#0b1120] px-3 text-xs text-slate-100 focus:border-[#2563eb] focus:outline-none"
+                />
+                <Button size="sm" onClick={handleCreateFile}>
+                  Create &amp; Edit
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setNewFileMode(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            )}
+
             {renameTarget && (
               <div className="px-7 pb-3 flex items-center gap-2">
                 <input
@@ -503,7 +589,13 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
             )}
 
             {/* File Grid / List */}
-            <div className="flex-1 overflow-y-auto px-7 pb-6">
+            <div
+              onContextMenu={(e) => {
+                e.preventDefault()
+                openEmptyMenu(e.clientX, e.clientY)
+              }}
+              className="flex-1 overflow-y-auto px-7 pb-6"
+            >
               {viewMode === 'grid' ? (
                 <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
                   {entries.map((entry) => {
@@ -685,6 +777,79 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
             className="w-full px-3.5 py-2 text-left text-red-400 hover:bg-red-500/10 cursor-pointer"
           >
             Delete
+          </button>
+        </div>
+      )}
+
+      {/* Floating Empty-Area Context Menu */}
+      {emptyMenu && (
+        <div
+          style={{ left: emptyMenu.x, top: emptyMenu.y }}
+          onClick={(e) => e.stopPropagation()}
+          className="fixed z-[55] w-48 rounded-xl border border-[#24324a] bg-[#111827] py-1.5 shadow-2xl text-xs"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setEmptyMenu(null)
+              setNewFolderMode(false)
+              setNewFileMode(true)
+            }}
+            className="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-[#151e32] flex items-center gap-2.5 cursor-pointer"
+          >
+            <FilePlus className="h-3.5 w-3.5 text-blue-400" />
+            New file
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEmptyMenu(null)
+              setNewFileMode(false)
+              setNewFolderMode(true)
+            }}
+            className="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-[#151e32] flex items-center gap-2.5 cursor-pointer"
+          >
+            <FolderPlus className="h-3.5 w-3.5 text-amber-400" />
+            New folder
+          </button>
+
+          <div className="my-1 border-t border-[#1e293b]" />
+
+          <button
+            type="button"
+            onClick={() => {
+              setEmptyMenu(null)
+              uploadRef.current?.click()
+            }}
+            className="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-[#151e32] flex items-center gap-2.5 cursor-pointer"
+          >
+            <Upload className="h-3.5 w-3.5 text-sky-400" />
+            Upload files
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEmptyMenu(null)
+              folderUploadRef.current?.click()
+            }}
+            className="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-[#151e32] flex items-center gap-2.5 cursor-pointer"
+          >
+            <FolderUp className="h-3.5 w-3.5 text-emerald-400" />
+            Upload folder
+          </button>
+
+          <div className="my-1 border-t border-[#1e293b]" />
+
+          <button
+            type="button"
+            onClick={() => {
+              setEmptyMenu(null)
+              loadDir(currentPath)
+            }}
+            className="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-[#151e32] flex items-center gap-2.5 cursor-pointer"
+          >
+            <RefreshCw className="h-3.5 w-3.5 text-slate-400" />
+            Refresh
           </button>
         </div>
       )}

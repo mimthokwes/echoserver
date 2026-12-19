@@ -169,6 +169,7 @@ async fn main() {
             get(files::list_files_handler).delete(files::delete_handler),
         )
         .route("/files/folder", post(files::create_folder_handler))
+        .route("/files/file", post(files::create_file_handler))
         .route("/files/upload", post(files::upload_handler).layer(DefaultBodyLimit::max(100 * 1024 * 1024)))
         .route("/files/download", get(files::download_handler))
         .route("/files/preview", get(files::preview_handler))

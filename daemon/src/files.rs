@@ -250,6 +250,29 @@ pub async fn create_folder_handler(Json(body): Json<CreateFolderRequest>) -> Res
     }
 }
 
+pub async fn create_file_handler(Json(body): Json<CreateFolderRequest>) -> Response {
+    let name = body.name.trim();
+    if name.is_empty() || name.contains('/') || name.contains('\\') || name == ".." {
+        return err(StatusCode::BAD_REQUEST, "Invalid file name");
+    }
+    let target = Path::new(&body.parent).join(name);
+    if target.exists() {
+        return err(StatusCode::CONFLICT, "File already exists");
+    }
+    match std::fs::write(&target, b"") {
+        Ok(_) => (
+            StatusCode::CREATED,
+            Json(serde_json::json!({
+                "ok": true,
+                "path": target.to_string_lossy().to_string(),
+                "name": name,
+            })),
+        )
+            .into_response(),
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
 pub async fn upload_handler(
     Query(query): Query<PathQuery>,
     mut multipart: Multipart,
@@ -267,14 +290,23 @@ pub async fn upload_handler(
         let Some(filename) = field.file_name().map(str::to_string) else {
             continue;
         };
-        let safe_name = Path::new(&filename)
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("upload.bin");
+        let mut rel = PathBuf::new();
+        for comp in Path::new(&filename).components() {
+            if let std::path::Component::Normal(s) = comp {
+                rel.push(s);
+            }
+        }
+        if rel.as_os_str().is_empty() {
+            rel.push("upload.bin");
+        }
+        let target_path = dest_dir.join(&rel);
+        if let Some(parent) = target_path.parent() {
+            let _ = tokio::fs::create_dir_all(parent).await;
+        }
         let Ok(bytes) = field.bytes().await else {
             return err(StatusCode::BAD_REQUEST, "Failed to read upload stream");
         };
-        if let Err(e) = tokio::fs::write(dest_dir.join(safe_name), &bytes).await {
+        if let Err(e) = tokio::fs::write(&target_path, &bytes).await {
             return err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string());
         }
         uploaded += 1;
