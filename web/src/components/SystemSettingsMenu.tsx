@@ -268,6 +268,13 @@ export function SystemSettingsMenu({
 
           <div className="flex flex-col gap-4">
             <div className="rounded-xl border border-dashed border-[#24324a] bg-[#0b1120] p-5 text-center">
+              {settings.has_wallpaper && (
+                <img
+                  src={`/api/wallpaper?t=${Date.now()}`}
+                  alt="Current wallpaper"
+                  className="h-28 w-full object-cover rounded-lg mb-3 border border-[#24324a]"
+                />
+              )}
               <p className="text-xs text-slate-400 mb-3">
                 Upload custom background image (PNG, JPG, WebP, max 15 MB)
               </p>
@@ -281,6 +288,12 @@ export function SystemSettingsMenu({
                 {uploading ? 'Uploading...' : 'Choose Image'}
               </Button>
             </div>
+
+            {error && (
+              <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+                {error}
+              </p>
+            )}
 
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between text-xs text-slate-300">

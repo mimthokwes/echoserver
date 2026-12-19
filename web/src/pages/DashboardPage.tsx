@@ -144,16 +144,26 @@ export function DashboardPage({
       .catch(() => {})
     refreshApps()
 
-    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const ws = new WebSocket(`${proto}//${window.location.host}/ws/system`)
-    ws.onmessage = (evt) => {
-      try {
-        setSys(JSON.parse(evt.data))
-      } catch {
-        // ignore invalid json
+    let disposed = false
+    let ws: WebSocket | null = null
+    const timer = window.setTimeout(() => {
+      if (disposed) return
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+      ws = new WebSocket(`${proto}//${window.location.host}/ws/system`)
+      ws.onmessage = (evt) => {
+        try {
+          setSys(JSON.parse(evt.data))
+        } catch {
+          // ignore invalid json
+        }
       }
+    }, 60)
+
+    return () => {
+      disposed = true
+      window.clearTimeout(timer)
+      ws?.close()
     }
-    return () => ws.close()
   }, [])
 
   const timeStr = useMemo(

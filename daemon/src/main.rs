@@ -11,15 +11,19 @@ mod system;
 use std::{
     net::SocketAddr,
     sync::{Arc, Mutex},
+    time::Instant,
 };
 
 use axum::{
-    Json, Router, middleware,
+    Json, Router,
+    extract::{DefaultBodyLimit, Request},
+    middleware::{self, Next},
+    response::Response,
     routing::{get, patch, post},
 };
 use clap::Parser;
 use serde::Serialize;
-use tower_http::{cors::CorsLayer, trace::TraceLayer};
+use tower_http::cors::CorsLayer;
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::{config::AppConfig, db::Db, system::SystemMonitor};
@@ -47,14 +51,29 @@ async fn health_handler() -> Json<HealthResponse> {
     })
 }
 
+async fn access_log(req: Request, next: Next) -> Response {
+    let method = req.method().clone();
+    let path = req.uri().path().to_string();
+    let start = Instant::now();
+    let resp = next.run(req).await;
+    let status = resp.status().as_u16();
+    let ms = start.elapsed().as_millis();
+    tracing::info!("{method} {path} -> {status} ({ms}ms)");
+    resp
+}
+
 #[tokio::main]
 async fn main() {
     tracing_subscriber::registry()
         .with(
             EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "dockrad=info,tower_http=info".into()),
+                .unwrap_or_else(|_| "dockrad=info".into()),
         )
-        .with(tracing_subscriber::fmt::layer())
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_target(false)
+                .compact(),
+        )
         .init();
 
     let cfg = AppConfig::parse();
@@ -116,7 +135,9 @@ async fn main() {
         )
         .route(
             "/settings/wallpaper",
-            post(settings::upload_wallpaper_handler).delete(settings::delete_wallpaper_handler),
+            post(settings::upload_wallpaper_handler)
+                .delete(settings::delete_wallpaper_handler)
+                .layer(DefaultBodyLimit::max(25 * 1024 * 1024)),
         )
         .route("/wallpaper", get(settings::serve_wallpaper_handler))
         .route(
@@ -134,7 +155,10 @@ async fn main() {
             get(files::list_files_handler).delete(files::delete_handler),
         )
         .route("/files/folder", post(files::create_folder_handler))
-        .route("/files/upload", post(files::upload_handler))
+        .route(
+            "/files/upload",
+            post(files::upload_handler).layer(DefaultBodyLimit::max(100 * 1024 * 1024)),
+        )
         .route("/files/download", get(files::download_handler))
         .route("/files/rename", post(files::rename_handler))
         .route("/files/copy", post(files::copy_handler))
@@ -160,7 +184,7 @@ async fn main() {
         .fallback(embed::static_handler)
         .with_state(state)
         .layer(CorsLayer::permissive())
-        .layer(TraceLayer::new_for_http());
+        .layer(middleware::from_fn(access_log));
 
     let listener = tokio::net::TcpListener::bind(addr)
         .await

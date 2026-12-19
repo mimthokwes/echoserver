@@ -42,16 +42,26 @@ export function DockerLiveStatsModal({
 
   useEffect(() => {
     if (!open) return
-    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const ws = new WebSocket(`${proto}//${window.location.host}/ws/docker/stats`)
-    ws.onmessage = (evt) => {
-      try {
-        setRows(JSON.parse(evt.data))
-      } catch {
-        // ignore invalid json
+    let disposed = false
+    let ws: WebSocket | null = null
+    const timer = window.setTimeout(() => {
+      if (disposed) return
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+      ws = new WebSocket(`${proto}//${window.location.host}/ws/docker/stats`)
+      ws.onmessage = (evt) => {
+        try {
+          setRows(JSON.parse(evt.data))
+        } catch {
+          // ignore invalid json
+        }
       }
+    }, 60)
+
+    return () => {
+      disposed = true
+      window.clearTimeout(timer)
+      ws?.close()
     }
-    return () => ws.close()
   }, [open])
 
   const visibleRows = useMemo(() => {

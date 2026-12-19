@@ -14,6 +14,11 @@ export default defineConfig({
       '/ws': {
         target: 'ws://127.0.0.1:7000',
         ws: true,
+        configure: (proxy) => {
+          proxy.on('error', () => {
+            // suppress transient EPIPE/ECONNRESET when client/daemon reconnects in dev
+          })
+        },
       },
     },
   },
