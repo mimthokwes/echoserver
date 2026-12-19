@@ -1,9 +1,51 @@
 import { useState } from 'react'
 
 const IMAGE_EXTS = new Set(['PNG', 'JPG', 'JPEG', 'WEBP', 'GIF', 'SVG'])
+const TEXT_EXTS = new Set([
+  'TXT',
+  'MD',
+  'LOG',
+  'YML',
+  'YAML',
+  'JSON',
+  'JS',
+  'JSX',
+  'MJS',
+  'CJS',
+  'TS',
+  'TSX',
+  'ENV',
+  'SH',
+  'BASH',
+  'RS',
+  'PY',
+  'GO',
+  'TOML',
+  'CONF',
+  'INI',
+  'HTML',
+  'CSS',
+  'SQL',
+  'XML',
+  'CSV',
+  'C',
+  'CPP',
+  'H',
+])
 
 export function isImageFile(ext: string): boolean {
   return IMAGE_EXTS.has(ext.toUpperCase())
+}
+
+export function isEditableTextFile(ext: string, name: string): boolean {
+  if (TEXT_EXTS.has(ext.toUpperCase())) return true
+  const lower = name.toLowerCase()
+  return (
+    lower === 'dockerfile' ||
+    lower === 'makefile' ||
+    lower.startsWith('.env') ||
+    lower === '.gitignore'
+  )
 }
 
 interface FolderGlyphProps {

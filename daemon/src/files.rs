@@ -78,6 +78,12 @@ pub struct EjectRequest {
     pub mount_point: String,
 }
 
+#[derive(Deserialize)]
+pub struct SaveContentRequest {
+    pub path: String,
+    pub content: String,
+}
+
 fn canonical_data_dir(state: &AppState) -> PathBuf {
     let data = &state.config.data_dir;
     let _ = std::fs::create_dir_all(data.join("Stacks"));
@@ -424,4 +430,45 @@ pub async fn eject_handler(Json(body): Json<EjectRequest>) -> Response {
         ),
         Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
     }
+}
+
+pub async fn get_content_handler(Query(query): Query<PathQuery>) -> Response {
+    let Some(path) = query.path else {
+        return err(StatusCode::BAD_REQUEST, "Missing path");
+    };
+    let file_path = PathBuf::from(&path);
+    if !file_path.is_file() {
+        return err(StatusCode::NOT_FOUND, "File not found");
+    }
+    if let Ok(meta) = std::fs::metadata(&file_path)
+        && meta.len() > 2 * 1024 * 1024
+    {
+        return err(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "File is larger than 2 MB limit for editor",
+        );
+    }
+    let Ok(bytes) = tokio::fs::read(&file_path).await else {
+        return err(StatusCode::INTERNAL_SERVER_ERROR, "Failed to read file");
+    };
+    let Ok(content) = String::from_utf8(bytes) else {
+        return err(StatusCode::BAD_REQUEST, "Binary file cannot be opened in editor");
+    };
+
+    Json(serde_json::json!({
+        "path": path,
+        "content": content,
+    }))
+    .into_response()
+}
+
+pub async fn save_content_handler(Json(body): Json<SaveContentRequest>) -> Response {
+    let file_path = PathBuf::from(&body.path);
+    if let Err(e) = tokio::fs::write(&file_path, body.content.as_bytes()).await {
+        return err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Failed to save file: {e}"),
+        );
+    }
+    Json(serde_json::json!({ "ok": true })).into_response()
 }

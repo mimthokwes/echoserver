@@ -172,6 +172,10 @@ async fn main() {
         .route("/files/upload", post(files::upload_handler).layer(DefaultBodyLimit::max(100 * 1024 * 1024)))
         .route("/files/download", get(files::download_handler))
         .route("/files/preview", get(files::preview_handler))
+        .route(
+            "/files/content",
+            get(files::get_content_handler).put(files::save_content_handler),
+        )
         .route("/files/rename", post(files::rename_handler))
         .route("/files/copy", post(files::copy_handler))
         .route("/files/eject", post(files::eject_handler))

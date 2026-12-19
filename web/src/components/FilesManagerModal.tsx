@@ -15,7 +15,13 @@ import {
   X,
 } from 'lucide-react'
 import { apiFetch, ApiError } from '../api/client'
-import { FileGlyph, FolderGlyph, isImageFile } from './FileIcons'
+import { CodeEditorModal } from './CodeEditorModal'
+import {
+  FileGlyph,
+  FolderGlyph,
+  isEditableTextFile,
+  isImageFile,
+} from './FileIcons'
 import { Button, Modal, Popover } from './ui'
 
 interface FileLocation {
@@ -83,6 +89,7 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
   const [renameTarget, setRenameTarget] = useState<FileEntry | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
   const [previewImage, setPreviewImage] = useState<FileEntry | null>(null)
+  const [editingFile, setEditingFile] = useState<FileEntry | null>(null)
   const [error, setError] = useState<string | null>(null)
   const uploadRef = useRef<HTMLInputElement>(null)
 
@@ -110,6 +117,17 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
     loadLocations()
     loadDir()
   }, [open, loadLocations, loadDir])
+
+  useEffect(() => {
+    if (!open || previewImage || editingFile) return
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onEsc)
+    return () => window.removeEventListener('keydown', onEsc)
+  }, [open, previewImage, editingFile, onClose])
+
+  if (!open) return null
 
   async function handleCreateFolder() {
     if (!newFolderName.trim()) return
@@ -203,8 +221,8 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
 
   return (
     <>
-      <Modal open={open} onClose={onClose} maxWidthClass="max-w-5xl">
-        <div className="flex h-[78vh] bg-[#0f172a]">
+      <div className="fixed inset-0 z-50 flex bg-[#0f172a]">
+        <div className="flex w-full h-full bg-[#0f172a]">
           {/* Left Sidebar */}
           <aside className="w-56 shrink-0 border-r border-[#1e293b] p-4 flex flex-col justify-between bg-[#0b1120]">
             <div className="flex flex-col gap-5 overflow-y-auto">
@@ -388,6 +406,15 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
                   <span className="text-slate-200 font-medium truncate max-w-[160px]">
                     {selected.name}
                   </span>
+                  {!selected.is_dir && isEditableTextFile(selected.ext, selected.name) && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingFile(selected)}
+                      className="px-2.5 py-1 rounded-lg bg-[#151e32] text-emerald-400 hover:bg-[#1e293b] cursor-pointer"
+                    >
+                      Edit
+                    </button>
+                  )}
                   {!selected.is_dir && (
                     <a
                       href={`/api/files/download?path=${encodeURIComponent(selected.path)}`}
@@ -480,7 +507,7 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
             {/* File Grid / List */}
             <div className="flex-1 overflow-y-auto px-7 pb-6">
               {viewMode === 'grid' ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
                   {entries.map((entry) => {
                     const isSel = selected?.path === entry.path
                     return (
@@ -491,6 +518,8 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
                         onDoubleClick={() => {
                           if (entry.is_dir) loadDir(entry.path)
                           else if (isImageFile(entry.ext)) setPreviewImage(entry)
+                          else if (isEditableTextFile(entry.ext, entry.name))
+                            setEditingFile(entry)
                         }}
                         className={`rounded-2xl p-3 flex flex-col items-center text-center transition-colors cursor-pointer ${
                           isSel
@@ -533,6 +562,8 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
                         onDoubleClick={() => {
                           if (entry.is_dir) loadDir(entry.path)
                           else if (isImageFile(entry.ext)) setPreviewImage(entry)
+                          else if (isEditableTextFile(entry.ext, entry.name))
+                            setEditingFile(entry)
                         }}
                         className={`px-3 py-2 rounded-xl flex items-center justify-between text-xs transition-colors cursor-pointer ${
                           isSel
@@ -568,7 +599,13 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
             </div>
           </div>
         </div>
-      </Modal>
+      </div>
+
+      <CodeEditorModal
+        file={editingFile}
+        onClose={() => setEditingFile(null)}
+        onSaved={() => loadDir(currentPath)}
+      />
 
       {/* Image Lightbox Preview */}
       <Modal
