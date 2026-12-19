@@ -25,6 +25,7 @@ pub struct AppSummary {
     pub total_count: usize,
     pub url_port: Option<u16>,
     pub has_compose: bool,
+    pub images: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -86,6 +87,24 @@ pub async fn list_apps_handler(State(state): State<AppState>) -> impl IntoRespon
                 && let Some(name) = path.file_name().and_then(|n| n.to_str())
             {
                 let id = name.to_string();
+                let mut images = Vec::new();
+                for fname in ["docker-compose.yml", "docker-compose.yaml", "compose.yml"] {
+                    let fpath = path.join(fname);
+                    if fpath.exists()
+                        && let Ok(raw) = std::fs::read_to_string(&fpath)
+                        && let Ok(doc) = serde_yaml::from_str::<serde_yaml::Value>(&raw)
+                        && let Some(svcs) = doc.get("services").and_then(|v| v.as_mapping())
+                    {
+                        for (_, svc) in svcs {
+                            if let Some(img) = svc.get("image").and_then(|x| x.as_str()) {
+                                let s = img.to_string();
+                                if !images.contains(&s) {
+                                    images.push(s);
+                                }
+                            }
+                        }
+                    }
+                }
                 grouped.insert(
                     id.clone(),
                     AppSummary {
@@ -97,6 +116,7 @@ pub async fn list_apps_handler(State(state): State<AppState>) -> impl IntoRespon
                         total_count: 0,
                         url_port: None,
                         has_compose: true,
+                        images,
                     },
                 );
             }
@@ -146,6 +166,7 @@ pub async fn list_apps_handler(State(state): State<AppState>) -> impl IntoRespon
                 total_count: 0,
                 url_port: None,
                 has_compose: false,
+                images: Vec::new(),
             });
 
             entry.total_count += 1;
@@ -154,6 +175,12 @@ pub async fn list_apps_handler(State(state): State<AppState>) -> impl IntoRespon
             }
             if entry.url_port.is_none() && port.is_some() {
                 entry.url_port = port;
+            }
+            if let Some(img) = c.image.as_deref()
+                && !img.is_empty()
+                && !entry.images.iter().any(|x| x == img)
+            {
+                entry.images.push(img.to_string());
             }
         }
     }

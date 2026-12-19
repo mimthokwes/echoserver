@@ -10,6 +10,7 @@ import { apiFetch } from '../api/client'
 import { AccountMenu } from '../components/AccountMenu'
 import { AddAppModal } from '../components/AddAppModal'
 import { AppCardMenu } from '../components/AppCardMenu'
+import { AppIcon } from '../components/AppIcon'
 import { CircularGauge } from '../components/CircularGauge'
 import { DockraLogo } from '../components/DockraLogo'
 import { DockerLiveStatsModal } from '../components/DockerLiveStatsModal'
@@ -50,6 +51,7 @@ export interface AppSummary {
   total_count: number
   url_port: number | null
   has_compose: boolean
+  images?: string[]
 }
 
 interface AppsListResponse {
@@ -405,12 +407,12 @@ export function DashboardPage({
                     onError={(msg) => setToastError(msg)}
                   />
 
-                  <div
-                    className="h-14 w-14 rounded-2xl flex items-center justify-center text-white font-bold text-lg shadow-lg"
-                    style={{ backgroundColor: app.color }}
-                  >
-                    {app.initials}
-                  </div>
+                  <AppIcon
+                    name={app.name}
+                    images={app.images}
+                    initials={app.initials}
+                    color={app.color}
+                  />
 
                   {app.total_count > 0 && (
                     <span

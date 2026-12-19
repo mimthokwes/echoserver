@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ExternalLink, Plus, X } from 'lucide-react'
 import { apiFetch, ApiError } from '../api/client'
 import type { AppSummary } from '../pages/DashboardPage'
+import { AppIcon } from './AppIcon'
 import { ContainerLogsView } from './ContainerLogsView'
 import { ContainerShellView } from './ContainerShellView'
 import { Badge, Button, Modal } from './ui'
@@ -112,12 +113,13 @@ export function ManageAppModal({
         {/* Header */}
         <div className="px-6 py-4 border-b border-[#1e293b] flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div
-              className="h-9 w-9 rounded-xl flex items-center justify-center text-white font-bold text-sm"
-              style={{ backgroundColor: app.color }}
-            >
-              {app.initials}
-            </div>
+            <AppIcon
+              name={app.name}
+              images={app.images}
+              initials={app.initials}
+              color={app.color}
+              size="sm"
+            />
             <span className="text-base font-semibold text-slate-50">
               {app.name}
             </span>
