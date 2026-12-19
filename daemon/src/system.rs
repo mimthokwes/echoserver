@@ -168,16 +168,24 @@ pub async fn ws_handler(
 async fn handle_ws(mut socket: WebSocket, state: AppState) {
     let mut ticker = tokio::time::interval(Duration::from_secs(2));
     loop {
-        ticker.tick().await;
-        let status = {
-            let mut mon = state.monitor.lock().expect("monitor lock poisoned");
-            mon.sample()
-        };
-        let Ok(payload) = serde_json::to_string(&status) else {
-            break;
-        };
-        if socket.send(Message::Text(payload.into())).await.is_err() {
-            break;
+        tokio::select! {
+            _ = ticker.tick() => {
+                let status = {
+                    let mut mon = state.monitor.lock().expect("monitor lock poisoned");
+                    mon.sample()
+                };
+                let Ok(payload) = serde_json::to_string(&status) else {
+                    break;
+                };
+                if socket.send(Message::Text(payload.into())).await.is_err() {
+                    break;
+                }
+            }
+            msg = socket.recv() => {
+                if matches!(msg, None | Some(Ok(Message::Close(_))) | Some(Err(_))) {
+                    break;
+                }
+            }
         }
     }
 }
