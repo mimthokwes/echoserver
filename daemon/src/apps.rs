@@ -1,8 +1,17 @@
 use std::collections::BTreeMap;
 
-use axum::{Json, extract::State, response::IntoResponse};
-use bollard::{Docker, container::ListContainersOptions};
-use serde::Serialize;
+use axum::{
+    Json,
+    extract::{Path, State},
+    http::StatusCode,
+    response::{IntoResponse, Response},
+};
+use bollard::{
+    Docker,
+    container::{ListContainersOptions, RemoveContainerOptions},
+};
+use serde::{Deserialize, Serialize};
+use tokio::process::Command;
 
 use crate::AppState;
 
@@ -159,4 +168,162 @@ pub async fn list_apps_handler(State(state): State<AppState>) -> impl IntoRespon
         total_containers,
         docker_available,
     })
+}
+
+#[derive(Deserialize)]
+pub struct AppActionRequest {
+    pub action: String,
+    #[serde(default)]
+    pub remove_data: bool,
+}
+
+fn find_compose_dir(stacks_dir: &std::path::Path, app_id: &str) -> Option<std::path::PathBuf> {
+    if app_id.contains("..") || app_id.contains('/') || app_id.contains('\\') {
+        return None;
+    }
+    let dir = stacks_dir.join(app_id);
+    if dir.is_dir()
+        && (dir.join("docker-compose.yml").exists()
+            || dir.join("docker-compose.yaml").exists()
+            || dir.join("compose.yml").exists())
+    {
+        Some(dir)
+    } else {
+        None
+    }
+}
+
+async fn run_compose(dir: &std::path::Path, args: &[&str]) -> Result<String, String> {
+    let out = Command::new("docker")
+        .arg("compose")
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .await
+        .map_err(|e| format!("failed to run docker compose: {e}"))?;
+
+    if out.status.success() {
+        Ok(String::from_utf8_lossy(&out.stdout).to_string())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+    }
+}
+
+pub async fn app_action_handler(
+    State(state): State<AppState>,
+    Path(app_id): Path<String>,
+    Json(body): Json<AppActionRequest>,
+) -> Response {
+    let stacks_dir = state.config.resolved_stacks_dir();
+    let compose_dir = find_compose_dir(&stacks_dir, &app_id);
+
+    if let Some(dir) = compose_dir {
+        let res = match body.action.as_str() {
+            "start" => run_compose(&dir, &["up", "-d"]).await,
+            "stop" => run_compose(&dir, &["stop"]).await,
+            "restart" => run_compose(&dir, &["restart"]).await,
+            "update" => match run_compose(&dir, &["pull"]).await {
+                Ok(_) => run_compose(&dir, &["up", "-d"]).await,
+                Err(e) => Err(e),
+            },
+            "uninstall" => {
+                let down = run_compose(&dir, &["down"]).await;
+                if down.is_ok() && body.remove_data {
+                    let _ = std::fs::remove_dir_all(&dir);
+                }
+                down
+            }
+            _ => return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": "Unsupported action" }))).into_response(),
+        };
+
+        return match res {
+            Ok(output) => (StatusCode::OK, Json(serde_json::json!({ "ok": true, "output": output }))).into_response(),
+            Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e }))).into_response(),
+        };
+    }
+
+    // Fallback: standalone container(s) via Bollard
+    let Ok(docker) = Docker::connect_with_local_defaults() else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(serde_json::json!({ "error": "Docker daemon unavailable" })),
+        )
+            .into_response();
+    };
+
+    let containers = docker
+        .list_containers(Some(ListContainersOptions::<String> {
+            all: true,
+            ..Default::default()
+        }))
+        .await
+        .unwrap_or_default();
+
+    let matching: Vec<String> = containers
+        .into_iter()
+        .filter(|c| {
+            let proj = c
+                .labels
+                .as_ref()
+                .and_then(|l| l.get("com.docker.compose.project"))
+                .map(String::as_str);
+            let name = c
+                .names
+                .as_ref()
+                .and_then(|n| n.first())
+                .map(|s| s.trim_start_matches('/'));
+            proj == Some(app_id.as_str()) || name == Some(app_id.as_str())
+        })
+        .filter_map(|c| c.id)
+        .collect();
+
+    if matching.is_empty() {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "App or container not found" })),
+        )
+            .into_response();
+    }
+
+    for cid in matching {
+        let res = match body.action.as_str() {
+            "start" => docker.start_container::<String>(&cid, None).await,
+            "stop" => docker.stop_container(&cid, None).await,
+            "restart" => docker.restart_container(&cid, None).await,
+            "uninstall" => {
+                docker
+                    .remove_container(
+                        &cid,
+                        Some(RemoveContainerOptions {
+                            force: true,
+                            ..Default::default()
+                        }),
+                    )
+                    .await
+            }
+            "update" => {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({ "error": "Update requires a compose stack" })),
+                )
+                    .into_response();
+            }
+            _ => {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({ "error": "Unsupported action" })),
+                )
+                    .into_response();
+            }
+        };
+        if let Err(e) = res {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": e.to_string() })),
+            )
+                .into_response();
+        }
+    }
+
+    (StatusCode::OK, Json(serde_json::json!({ "ok": true }))).into_response()
 }

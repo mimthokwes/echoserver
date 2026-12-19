@@ -101,6 +101,7 @@ async fn main() {
         )
         .route("/system/status", get(system::status_handler))
         .route("/apps", get(apps::list_apps_handler))
+        .route("/apps/{id}/action", post(apps::app_action_handler))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_auth,

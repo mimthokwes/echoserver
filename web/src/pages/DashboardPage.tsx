@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
-  MoreVertical,
   Plus,
   Search,
   Settings,
   User,
 } from 'lucide-react'
 import { apiFetch } from '../api/client'
+import { AppCardMenu } from '../components/AppCardMenu'
 import { CircularGauge } from '../components/CircularGauge'
 import { DockraLogo } from '../components/DockraLogo'
 import { Badge } from '../components/ui'
@@ -87,7 +87,14 @@ export function DashboardPage({
   const [sys, setSys] = useState<SystemStatus | null>(null)
   const [appsData, setAppsData] = useState<AppsListResponse | null>(null)
   const [search, setSearch] = useState('')
+  const [toastError, setToastError] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
+
+  const refreshApps = useCallback(() => {
+    apiFetch<AppsListResponse>('/api/apps')
+      .then(setAppsData)
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 15_000)
@@ -109,9 +116,7 @@ export function DashboardPage({
     apiFetch<SystemStatus>('/api/system/status')
       .then(setSys)
       .catch(() => {})
-    apiFetch<AppsListResponse>('/api/apps')
-      .then(setAppsData)
-      .catch(() => {})
+    refreshApps()
 
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     const ws = new WebSocket(`${proto}//${window.location.host}/ws/system`)
@@ -335,16 +340,20 @@ export function DashboardPage({
             {filteredApps.map((app) => (
               <div
                 key={app.id}
+                onClick={() => {
+                  if (app.url_port) {
+                    window.open(`http://${ip}:${app.url_port}`, '_blank', 'noopener')
+                  }
+                }}
                 className="group relative rounded-2xl border border-[#24324a] bg-[#111827]/90 hover:border-[#334666] hover:bg-[#151e32]/90 p-6 flex flex-col items-center justify-center min-h-[168px] transition-colors cursor-pointer"
               >
-                <button
-                  type="button"
-                  title="App Menu"
-                  onClick={(e) => e.stopPropagation()}
-                  className="opacity-0 group-hover:opacity-100 absolute top-3 right-3 h-7 w-7 rounded-lg border border-[#24324a] bg-[#0f172a] hover:bg-[#1e293b] flex items-center justify-center text-slate-300 transition-opacity cursor-pointer"
-                >
-                  <MoreVertical className="h-3.5 w-3.5" />
-                </button>
+                <AppCardMenu
+                  app={app}
+                  hostIp={ip}
+                  onActionComplete={refreshApps}
+                  onManage={() => {}}
+                  onError={(msg) => setToastError(msg)}
+                />
 
                 <div
                   className="h-14 w-14 rounded-2xl flex items-center justify-center text-white font-bold text-lg shadow-lg"
@@ -371,6 +380,18 @@ export function DashboardPage({
               </div>
             ))}
           </div>
+          {toastError && (
+            <div className="fixed bottom-5 right-5 z-50 rounded-xl border border-red-500/30 bg-[#111827] px-4 py-2.5 text-xs text-red-300 shadow-2xl flex items-center gap-3">
+              <span>{toastError}</span>
+              <button
+                type="button"
+                onClick={() => setToastError(null)}
+                className="text-slate-400 hover:text-slate-200 cursor-pointer"
+              >
+                ×
+              </button>
+            </div>
+          )}
         </main>
       </div>
     </div>
