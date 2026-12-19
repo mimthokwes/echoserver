@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiFetch, type AuthStatus } from './api/client'
 import { DockraLogo } from './components/DockraLogo'
-import { Badge, Button } from './components/ui'
+import { Button } from './components/ui'
+import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
 
@@ -67,27 +68,11 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#090d16] text-slate-100 flex items-center justify-center p-6">
-      <div className="rounded-2xl border border-[#24324a] bg-[#111827] px-8 py-6 max-w-md w-full shadow-2xl">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <DockraLogo size={36} />
-            <div>
-              <h1 className="text-base font-semibold text-slate-50">Dockra</h1>
-              <p className="text-xs text-slate-400 font-mono">
-                {auth.hostname} · {auth.ip}
-              </p>
-            </div>
-          </div>
-          <Button variant="danger" size="sm" onClick={handleLogout}>
-            Logout
-          </Button>
-        </div>
-        <div className="text-sm text-slate-300 border-t border-[#24324a] pt-4 flex items-center justify-between">
-          <span>Signed in as <strong>{auth.username}</strong></span>
-          <Badge tone="success">Authenticated</Badge>
-        </div>
-      </div>
-    </div>
+    <DashboardPage
+      hostname={auth.hostname}
+      ip={auth.ip}
+      username={auth.username ?? 'admin'}
+      onLogout={handleLogout}
+    />
   )
 }

@@ -1,9 +1,14 @@
+mod apps;
 mod auth;
 mod config;
 mod db;
 mod embed;
+mod system;
 
-use std::net::SocketAddr;
+use std::{
+    net::SocketAddr,
+    sync::{Arc, Mutex},
+};
 
 use axum::{
     Json, Router, middleware,
@@ -14,13 +19,14 @@ use serde::Serialize;
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 
-use crate::{config::AppConfig, db::Db};
+use crate::{config::AppConfig, db::Db, system::SystemMonitor};
 
 #[derive(Clone)]
 pub struct AppState {
     pub config: AppConfig,
     pub db: Db,
     pub jwt_secret: String,
+    pub monitor: Arc<Mutex<SystemMonitor>>,
 }
 
 #[derive(Serialize)]
@@ -59,6 +65,7 @@ async fn main() {
         config: cfg.clone(),
         db,
         jwt_secret,
+        monitor: SystemMonitor::new(),
     };
 
     let addr: SocketAddr = format!("{}:{}", cfg.host, cfg.port)
@@ -86,9 +93,21 @@ async fn main() {
         .route("/auth/logout", post(auth::logout_handler));
 
     let protected_api = Router::new()
-        .route("/me", get(|axum::Extension(user): axum::Extension<auth::AuthUser>| async move {
-            Json(serde_json::json!({ "username": user.username }))
-        }))
+        .route(
+            "/me",
+            get(|axum::Extension(user): axum::Extension<auth::AuthUser>| async move {
+                Json(serde_json::json!({ "username": user.username }))
+            }),
+        )
+        .route("/system/status", get(system::status_handler))
+        .route("/apps", get(apps::list_apps_handler))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth::require_auth,
+        ));
+
+    let ws_routes = Router::new()
+        .route("/system", get(system::ws_handler))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_auth,
@@ -96,6 +115,7 @@ async fn main() {
 
     let app = Router::new()
         .nest("/api", public_api.merge(protected_api))
+        .nest("/ws", ws_routes)
         .fallback(embed::static_handler)
         .with_state(state)
         .layer(CorsLayer::permissive())
