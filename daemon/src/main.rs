@@ -13,7 +13,7 @@ use std::{
 
 use axum::{
     Json, Router, middleware,
-    routing::{get, post},
+    routing::{get, patch, post},
 };
 use clap::Parser;
 use serde::Serialize;
@@ -100,6 +100,7 @@ async fn main() {
                 Json(serde_json::json!({ "username": user.username }))
             }),
         )
+        .route("/auth/account", patch(auth::update_account_handler))
         .route("/system/status", get(system::status_handler))
         .route("/system/check-update", post(settings::check_update_handler))
         .route("/system/power", post(settings::power_handler))

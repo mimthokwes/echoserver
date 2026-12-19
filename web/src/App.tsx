@@ -72,6 +72,9 @@ export default function App() {
       hostname={auth.hostname}
       ip={auth.ip}
       username={auth.username ?? 'admin'}
+      onUsernameUpdated={(next) =>
+        setAuth((prev) => (prev ? { ...prev, username: next } : prev))
+      }
       onLogout={handleLogout}
     />
   )

@@ -53,6 +53,13 @@ pub struct LoginRequest {
     pub password: String,
 }
 
+#[derive(Deserialize)]
+pub struct UpdateAccountRequest {
+    pub username: Option<String>,
+    pub current_password: Option<String>,
+    pub new_password: Option<String>,
+}
+
 #[derive(Serialize)]
 pub struct AuthUserResponse {
     pub username: String,
@@ -244,6 +251,69 @@ pub async fn logout_handler(jar: CookieJar) -> impl IntoResponse {
         .max_age(Duration::seconds(0))
         .build();
     (StatusCode::OK, jar.add(removal), Json(serde_json::json!({ "ok": true })))
+}
+
+pub async fn update_account_handler(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    Json(body): Json<UpdateAccountRequest>,
+) -> Response {
+    let admin = match state.db.get_admin_user() {
+        Ok(Some(a)) => a,
+        Ok(None) => return err_resp(StatusCode::BAD_REQUEST, "No admin account configured"),
+        Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e),
+    };
+    let (mut current_username, current_hash) = admin;
+
+    if let Some(new_user) = body.username.as_deref().map(str::trim) {
+        if new_user.len() < 3 {
+            return err_resp(
+                StatusCode::BAD_REQUEST,
+                "Username must be at least 3 characters",
+            );
+        }
+        if new_user != current_username {
+            if let Err(e) = state.db.update_admin_username(new_user) {
+                return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e);
+            }
+            current_username = new_user.to_string();
+        }
+    }
+
+    if let Some(new_pw) = body.new_password.as_deref() {
+        let cur_pw = body.current_password.as_deref().unwrap_or("");
+        if !verify_password(cur_pw, &current_hash) {
+            return err_resp(StatusCode::UNAUTHORIZED, "Current password is incorrect");
+        }
+        if new_pw.len() < 6 {
+            return err_resp(
+                StatusCode::BAD_REQUEST,
+                "New password must be at least 6 characters",
+            );
+        }
+        let new_hash = match hash_password(new_pw) {
+            Ok(h) => h,
+            Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e),
+        };
+        if let Err(e) = state.db.update_admin_password(&new_hash) {
+            return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e);
+        }
+    }
+
+    let token = match issue_token(&current_username, &state.jwt_secret) {
+        Ok(t) => t,
+        Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e),
+    };
+    let jar = jar.add(build_session_cookie(token));
+
+    (
+        StatusCode::OK,
+        jar,
+        Json(AuthUserResponse {
+            username: current_username,
+        }),
+    )
+        .into_response()
 }
 
 pub async fn require_auth(

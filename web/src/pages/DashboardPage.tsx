@@ -5,9 +5,9 @@ import {
   ArrowUp,
   Plus,
   Search,
-  User,
 } from 'lucide-react'
 import { apiFetch } from '../api/client'
+import { AccountMenu } from '../components/AccountMenu'
 import { AppCardMenu } from '../components/AppCardMenu'
 import { CircularGauge } from '../components/CircularGauge'
 import { DockraLogo } from '../components/DockraLogo'
@@ -59,6 +59,7 @@ interface DashboardPageProps {
   hostname: string
   ip: string
   username: string
+  onUsernameUpdated: (nextUsername: string) => void
   onLogout: () => void
 }
 
@@ -84,6 +85,8 @@ function formatUptime(secs: number): string {
 export function DashboardPage({
   hostname,
   ip,
+  username,
+  onUsernameUpdated,
   onLogout,
 }: DashboardPageProps) {
   const [now, setNow] = useState(() => new Date())
@@ -197,14 +200,11 @@ export function DashboardPage({
             onSettingsChange={setSettings}
             onWallpaperUpdated={() => setWallpaperRev((r) => r + 1)}
           />
-          <button
-            type="button"
-            title="Account / Logout"
-            onClick={onLogout}
-            className="h-9 w-9 rounded-lg border border-[#24324a] bg-[#111827] hover:bg-[#151e32] flex items-center justify-center text-blue-400 transition-colors cursor-pointer"
-          >
-            <User className="h-4 w-4" />
-          </button>
+          <AccountMenu
+            username={username}
+            onUsernameUpdated={onUsernameUpdated}
+            onLogout={onLogout}
+          />
         </div>
 
         {settings.show_search_bar ? (
