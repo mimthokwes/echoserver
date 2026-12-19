@@ -5,13 +5,16 @@ import {
   ArrowUp,
   Plus,
   Search,
-  Settings,
   User,
 } from 'lucide-react'
 import { apiFetch } from '../api/client'
 import { AppCardMenu } from '../components/AppCardMenu'
 import { CircularGauge } from '../components/CircularGauge'
 import { DockraLogo } from '../components/DockraLogo'
+import {
+  SystemSettingsMenu,
+  type DockraSettings,
+} from '../components/SystemSettingsMenu'
 import { Badge } from '../components/ui'
 
 export interface SystemStatus {
@@ -86,6 +89,15 @@ export function DashboardPage({
   const [now, setNow] = useState(() => new Date())
   const [sys, setSys] = useState<SystemStatus | null>(null)
   const [appsData, setAppsData] = useState<AppsListResponse | null>(null)
+  const [settings, setSettings] = useState<DockraSettings>({
+    show_search_bar: true,
+    webui_port: 7000,
+    has_wallpaper: false,
+    wallpaper_opacity: 72,
+    automount_usb: true,
+    version: '0.1.0',
+  })
+  const [wallpaperRev, setWallpaperRev] = useState(0)
   const [search, setSearch] = useState('')
   const [toastError, setToastError] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -115,6 +127,9 @@ export function DashboardPage({
   useEffect(() => {
     apiFetch<SystemStatus>('/api/system/status')
       .then(setSys)
+      .catch(() => {})
+    apiFetch<DockraSettings>('/api/settings')
+      .then(setSettings)
       .catch(() => {})
     refreshApps()
 
@@ -160,18 +175,28 @@ export function DashboardPage({
   const showFilesCard =
     !search.trim() || 'files'.includes(search.trim().toLowerCase())
 
+  const bgStyle = settings.has_wallpaper
+    ? {
+        backgroundImage: `linear-gradient(rgba(9, 13, 22, ${settings.wallpaper_opacity / 100}), rgba(9, 13, 22, ${settings.wallpaper_opacity / 100})), url(/api/wallpaper?v=${wallpaperRev})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundAttachment: 'fixed',
+      }
+    : undefined
+
   return (
-    <div className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col">
+    <div
+      style={bgStyle}
+      className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col"
+    >
       {/* Top Bar */}
       <header className="h-16 px-6 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            title="Settings"
-            className="h-9 w-9 rounded-lg border border-[#24324a] bg-[#111827] hover:bg-[#151e32] flex items-center justify-center text-slate-300 transition-colors cursor-pointer"
-          >
-            <Settings className="h-4 w-4" />
-          </button>
+          <SystemSettingsMenu
+            settings={settings}
+            onSettingsChange={setSettings}
+            onWallpaperUpdated={() => setWallpaperRev((r) => r + 1)}
+          />
           <button
             type="button"
             title="Account / Logout"
@@ -182,20 +207,24 @@ export function DashboardPage({
           </button>
         </div>
 
-        <div className="relative w-full max-w-xs">
-          <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            ref={searchRef}
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search apps..."
-            className="h-9 w-full rounded-xl border border-[#24324a] bg-[#111827]/90 pl-8 pr-11 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#2563eb] focus:outline-none"
-          />
-          <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-500 font-mono">
-            ⌘K
-          </kbd>
-        </div>
+        {settings.show_search_bar ? (
+          <div className="relative w-full max-w-xs">
+            <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              ref={searchRef}
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search apps..."
+              className="h-9 w-full rounded-xl border border-[#24324a] bg-[#111827]/90 pl-8 pr-11 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#2563eb] focus:outline-none"
+            />
+            <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-500 font-mono">
+              ⌘K
+            </kbd>
+          </div>
+        ) : (
+          <div />
+        )}
 
         <div className="flex items-center gap-2.5 shrink-0">
           <DockraLogo size={34} />

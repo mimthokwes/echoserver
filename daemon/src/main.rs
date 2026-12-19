@@ -3,6 +3,7 @@ mod auth;
 mod config;
 mod db;
 mod embed;
+mod settings;
 mod system;
 
 use std::{
@@ -100,6 +101,17 @@ async fn main() {
             }),
         )
         .route("/system/status", get(system::status_handler))
+        .route("/system/check-update", post(settings::check_update_handler))
+        .route("/system/power", post(settings::power_handler))
+        .route(
+            "/settings",
+            get(settings::get_settings_handler).patch(settings::update_settings_handler),
+        )
+        .route(
+            "/settings/wallpaper",
+            post(settings::upload_wallpaper_handler).delete(settings::delete_wallpaper_handler),
+        )
+        .route("/wallpaper", get(settings::serve_wallpaper_handler))
         .route("/apps", get(apps::list_apps_handler))
         .route("/apps/{id}/action", post(apps::app_action_handler))
         .layer(middleware::from_fn_with_state(
