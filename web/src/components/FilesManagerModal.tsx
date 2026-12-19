@@ -88,6 +88,12 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
   const [newFolderName, setNewFolderName] = useState('')
   const [renameTarget, setRenameTarget] = useState<FileEntry | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
+  const [contextMenu, setContextMenu] = useState<{
+    entry: FileEntry
+    x: number
+    y: number
+  } | null>(null)
+  const [copiedToast, setCopiedToast] = useState(false)
   const [previewImage, setPreviewImage] = useState<FileEntry | null>(null)
   const [editingFile, setEditingFile] = useState<FileEntry | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -121,11 +127,19 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
   useEffect(() => {
     if (!open || previewImage || editingFile) return
     const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') {
+        if (contextMenu) setContextMenu(null)
+        else onClose()
+      }
     }
+    const onClick = () => setContextMenu(null)
     window.addEventListener('keydown', onEsc)
-    return () => window.removeEventListener('keydown', onEsc)
-  }, [open, previewImage, editingFile, onClose])
+    window.addEventListener('click', onClick)
+    return () => {
+      window.removeEventListener('keydown', onEsc)
+      window.removeEventListener('click', onClick)
+    }
+  }, [open, previewImage, editingFile, contextMenu, onClose])
 
   if (!open) return null
 
@@ -214,6 +228,33 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
       loadLocations()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Eject failed')
+    }
+  }
+
+  function openContextMenu(entry: FileEntry, clientX: number, clientY: number) {
+    setSelected(entry)
+    const maxX = Math.max(12, window.innerWidth - 190)
+    const maxY = Math.max(12, window.innerHeight - 260)
+    setContextMenu({
+      entry,
+      x: Math.min(clientX, maxX),
+      y: Math.min(clientY, maxY),
+    })
+  }
+
+  function handleOpenEntry(entry: FileEntry) {
+    if (entry.is_dir) loadDir(entry.path)
+    else if (isImageFile(entry.ext)) setPreviewImage(entry)
+    else if (isEditableTextFile(entry.ext, entry.name)) setEditingFile(entry)
+  }
+
+  async function handleCopyPath(entry: FileEntry) {
+    try {
+      await navigator.clipboard.writeText(entry.path)
+      setCopiedToast(true)
+      setTimeout(() => setCopiedToast(false), 1800)
+    } catch {
+      // ignore clipboard errors
     }
   }
 
@@ -398,56 +439,13 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
               </div>
             </div>
 
-            {/* Subheader & Selection Actions */}
+            {/* Subheader */}
             <div className="px-7 pb-3 flex items-center justify-between text-xs text-slate-400">
               <span>Total {entries.length} items</span>
-              {selected && (
-                <div className="flex items-center gap-2">
-                  <span className="text-slate-200 font-medium truncate max-w-[160px]">
-                    {selected.name}
-                  </span>
-                  {!selected.is_dir && isEditableTextFile(selected.ext, selected.name) && (
-                    <button
-                      type="button"
-                      onClick={() => setEditingFile(selected)}
-                      className="px-2.5 py-1 rounded-lg bg-[#151e32] text-emerald-400 hover:bg-[#1e293b] cursor-pointer"
-                    >
-                      Edit
-                    </button>
-                  )}
-                  {!selected.is_dir && (
-                    <a
-                      href={`/api/files/download?path=${encodeURIComponent(selected.path)}`}
-                      className="px-2.5 py-1 rounded-lg bg-[#151e32] text-blue-400 hover:bg-[#1e293b]"
-                    >
-                      Download
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(selected)}
-                    className="px-2.5 py-1 rounded-lg bg-[#151e32] text-slate-200 hover:bg-[#1e293b] cursor-pointer"
-                  >
-                    Copy
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRenameTarget(selected)
-                      setRenameDraft(selected.name)
-                    }}
-                    className="px-2.5 py-1 rounded-lg bg-[#151e32] text-slate-200 hover:bg-[#1e293b] cursor-pointer"
-                  >
-                    Rename
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(selected)}
-                    className="px-2.5 py-1 rounded-lg bg-red-500/15 text-red-400 hover:bg-red-500/25 cursor-pointer"
-                  >
-                    Delete
-                  </button>
-                </div>
+              {copiedToast && (
+                <span className="text-emerald-400 font-medium">
+                  Path copied to clipboard
+                </span>
               )}
             </div>
 
@@ -515,13 +513,13 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
                         key={entry.path}
                         type="button"
                         onClick={() => setSelected(entry)}
-                        onDoubleClick={() => {
-                          if (entry.is_dir) loadDir(entry.path)
-                          else if (isImageFile(entry.ext)) setPreviewImage(entry)
-                          else if (isEditableTextFile(entry.ext, entry.name))
-                            setEditingFile(entry)
+                        onDoubleClick={() => handleOpenEntry(entry)}
+                        onContextMenu={(e) => {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          openContextMenu(entry, e.clientX, e.clientY)
                         }}
-                        className={`rounded-2xl p-3 flex flex-col items-center text-center transition-colors cursor-pointer ${
+                        className={`group relative rounded-2xl p-3 flex flex-col items-center text-center transition-colors cursor-pointer ${
                           isSel
                             ? 'bg-[#172554]/60 ring-1 ring-[#2563eb]'
                             : 'hover:bg-[#151e32]/70'
@@ -559,11 +557,11 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
                         key={entry.path}
                         type="button"
                         onClick={() => setSelected(entry)}
-                        onDoubleClick={() => {
-                          if (entry.is_dir) loadDir(entry.path)
-                          else if (isImageFile(entry.ext)) setPreviewImage(entry)
-                          else if (isEditableTextFile(entry.ext, entry.name))
-                            setEditingFile(entry)
+                        onDoubleClick={() => handleOpenEntry(entry)}
+                        onContextMenu={(e) => {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          openContextMenu(entry, e.clientX, e.clientY)
                         }}
                         className={`px-3 py-2 rounded-xl flex items-center justify-between text-xs transition-colors cursor-pointer ${
                           isSel
@@ -600,6 +598,96 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
           </div>
         </div>
       </div>
+
+      {/* Floating Right-Click Context Menu */}
+      {contextMenu && (
+        <div
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+          onClick={(e) => e.stopPropagation()}
+          className="fixed z-[55] w-44 rounded-xl border border-[#24324a] bg-[#111827] py-1.5 shadow-2xl text-xs"
+        >
+          {(contextMenu.entry.is_dir ||
+            isImageFile(contextMenu.entry.ext) ||
+            isEditableTextFile(contextMenu.entry.ext, contextMenu.entry.name)) && (
+            <button
+              type="button"
+              onClick={() => {
+                const target = contextMenu.entry
+                setContextMenu(null)
+                handleOpenEntry(target)
+              }}
+              className="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-[#151e32] cursor-pointer"
+            >
+              {contextMenu.entry.is_dir
+                ? 'Open'
+                : isImageFile(contextMenu.entry.ext)
+                  ? 'Preview'
+                  : 'Edit'}
+            </button>
+          )}
+
+          {!contextMenu.entry.is_dir && (
+            <a
+              href={`/api/files/download?path=${encodeURIComponent(contextMenu.entry.path)}`}
+              onClick={() => setContextMenu(null)}
+              className="block w-full px-3.5 py-2 text-left text-slate-200 hover:bg-[#151e32]"
+            >
+              Download
+            </a>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              const target = contextMenu.entry
+              setContextMenu(null)
+              handleCopyPath(target)
+            }}
+            className="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-[#151e32] cursor-pointer"
+          >
+            Copy path
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const target = contextMenu.entry
+              setContextMenu(null)
+              setRenameTarget(target)
+              setRenameDraft(target.name)
+            }}
+            className="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-[#151e32] cursor-pointer"
+          >
+            Rename
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const target = contextMenu.entry
+              setContextMenu(null)
+              handleCopy(target)
+            }}
+            className="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-[#151e32] cursor-pointer"
+          >
+            Copy
+          </button>
+
+          <div className="my-1 border-t border-[#1e293b]" />
+
+          <button
+            type="button"
+            onClick={() => {
+              const target = contextMenu.entry
+              setContextMenu(null)
+              handleDelete(target)
+            }}
+            className="w-full px-3.5 py-2 text-left text-red-400 hover:bg-red-500/10 cursor-pointer"
+          >
+            Delete
+          </button>
+        </div>
+      )}
 
       <CodeEditorModal
         file={editingFile}
