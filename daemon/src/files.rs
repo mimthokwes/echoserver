@@ -310,6 +310,35 @@ pub async fn download_handler(Query(query): Query<PathQuery>) -> Response {
         .into_response()
 }
 
+pub async fn preview_handler(Query(query): Query<PathQuery>) -> Response {
+    let Some(path) = query.path else {
+        return err(StatusCode::BAD_REQUEST, "Missing path");
+    };
+    let file_path = PathBuf::from(&path);
+    if !file_path.is_file() {
+        return err(StatusCode::NOT_FOUND, "File not found");
+    }
+    let mime = mime_guess::from_path(&file_path)
+        .first_or_octet_stream()
+        .to_string();
+    if !mime.starts_with("image/") {
+        return err(StatusCode::BAD_REQUEST, "Preview only supports image files");
+    }
+    let Ok(bytes) = tokio::fs::read(&file_path).await else {
+        return err(StatusCode::INTERNAL_SERVER_ERROR, "Failed to read file");
+    };
+
+    (
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, mime),
+            (header::CACHE_CONTROL, "private, max-age=60".to_string()),
+        ],
+        bytes,
+    )
+        .into_response()
+}
+
 pub async fn rename_handler(Json(body): Json<RenameRequest>) -> Response {
     let new_name = body.new_name.trim();
     if new_name.is_empty() || new_name.contains('/') || new_name.contains('\\') || new_name == ".."
