@@ -11,6 +11,7 @@ import { AccountMenu } from '../components/AccountMenu'
 import { AppCardMenu } from '../components/AppCardMenu'
 import { CircularGauge } from '../components/CircularGauge'
 import { DockraLogo } from '../components/DockraLogo'
+import { ManageAppModal } from '../components/ManageAppModal'
 import {
   SystemSettingsMenu,
   type DockraSettings,
@@ -102,6 +103,7 @@ export function DashboardPage({
   })
   const [wallpaperRev, setWallpaperRev] = useState(0)
   const [search, setSearch] = useState('')
+  const [managedApp, setManagedApp] = useState<AppSummary | null>(null)
   const [toastError, setToastError] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
 
@@ -380,7 +382,7 @@ export function DashboardPage({
                   app={app}
                   hostIp={ip}
                   onActionComplete={refreshApps}
-                  onManage={() => {}}
+                  onManage={(target) => setManagedApp(target)}
                   onError={(msg) => setToastError(msg)}
                 />
 
@@ -423,6 +425,13 @@ export function DashboardPage({
           )}
         </main>
       </div>
+
+      <ManageAppModal
+        app={managedApp}
+        hostIp={ip}
+        onClose={() => setManagedApp(null)}
+        onSaved={refreshApps}
+      />
     </div>
   )
 }

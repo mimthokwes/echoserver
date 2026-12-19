@@ -115,6 +115,10 @@ async fn main() {
         .route("/wallpaper", get(settings::serve_wallpaper_handler))
         .route("/apps", get(apps::list_apps_handler))
         .route("/apps/{id}/action", post(apps::app_action_handler))
+        .route(
+            "/apps/{id}/compose",
+            get(apps::get_compose_handler).put(apps::update_compose_handler),
+        )
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_auth,
