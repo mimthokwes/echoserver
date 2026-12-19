@@ -12,6 +12,7 @@ import { AddAppModal } from '../components/AddAppModal'
 import { AppCardMenu } from '../components/AppCardMenu'
 import { CircularGauge } from '../components/CircularGauge'
 import { DockraLogo } from '../components/DockraLogo'
+import { DockerLiveStatsModal } from '../components/DockerLiveStatsModal'
 import { ManageAppModal } from '../components/ManageAppModal'
 import {
   SystemSettingsMenu,
@@ -106,6 +107,7 @@ export function DashboardPage({
   const [search, setSearch] = useState('')
   const [managedApp, setManagedApp] = useState<AppSummary | null>(null)
   const [addAppOpen, setAddAppOpen] = useState(false)
+  const [statsOpen, setStatsOpen] = useState(false)
   const [toastError, setToastError] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
 
@@ -337,6 +339,7 @@ export function DashboardPage({
             </div>
             <button
               type="button"
+              onClick={() => setStatsOpen(true)}
               className="inline-flex items-center gap-1 text-xs font-medium text-blue-400 hover:text-blue-300 cursor-pointer"
             >
               Stats
@@ -439,6 +442,10 @@ export function DashboardPage({
         open={addAppOpen}
         onClose={() => setAddAppOpen(false)}
         onCreated={refreshApps}
+      />
+      <DockerLiveStatsModal
+        open={statsOpen}
+        onClose={() => setStatsOpen(false)}
       />
     </div>
   )

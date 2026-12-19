@@ -130,6 +130,7 @@ async fn main() {
 
     let ws_routes = Router::new()
         .route("/system", get(system::ws_handler))
+        .route("/docker/stats", get(containers::docker_stats_ws_handler))
         .route("/containers/{id}/logs", get(containers::logs_ws_handler))
         .route("/containers/{id}/exec", get(containers::exec_ws_handler))
         .layer(middleware::from_fn_with_state(
