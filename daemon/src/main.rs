@@ -1,15 +1,27 @@
+mod auth;
 mod config;
+mod db;
 mod embed;
 
 use std::net::SocketAddr;
 
-use axum::{Json, Router, routing::get};
+use axum::{
+    Json, Router, middleware,
+    routing::{get, post},
+};
 use clap::Parser;
 use serde::Serialize;
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 
-use crate::config::AppConfig;
+use crate::{config::AppConfig, db::Db};
+
+#[derive(Clone)]
+pub struct AppState {
+    pub config: AppConfig,
+    pub db: Db,
+    pub jwt_secret: String,
+}
 
 #[derive(Serialize)]
 struct HealthResponse {
@@ -29,11 +41,26 @@ async fn health_handler() -> Json<HealthResponse> {
 #[tokio::main]
 async fn main() {
     tracing_subscriber::registry()
-        .with(EnvFilter::try_from_default_env().unwrap_or_else(|_| "dockrad=info,tower_http=info".into()))
+        .with(
+            EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "dockrad=info,tower_http=info".into()),
+        )
         .with(tracing_subscriber::fmt::layer())
         .init();
 
     let cfg = AppConfig::parse();
+    let state_dir = cfg.resolved_state_dir();
+    let db = Db::open(&state_dir).expect("failed to initialize database");
+    let jwt_secret = db
+        .get_or_create_jwt_secret()
+        .expect("failed to load jwt secret");
+
+    let state = AppState {
+        config: cfg.clone(),
+        db,
+        jwt_secret,
+    };
+
     let addr: SocketAddr = format!("{}:{}", cfg.host, cfg.port)
         .parse()
         .expect("invalid host/port");
@@ -45,16 +72,32 @@ async fn main() {
         addr
     );
     tracing::info!(
-        "Data dir: {:?} | Stacks dir: {:?}",
+        "Data dir: {:?} | Stacks dir: {:?} | State dir: {:?}",
         cfg.data_dir,
-        cfg.resolved_stacks_dir()
+        cfg.resolved_stacks_dir(),
+        state_dir
     );
 
-    let api_routes = Router::new().route("/health", get(health_handler));
+    let public_api = Router::new()
+        .route("/health", get(health_handler))
+        .route("/auth/status", get(auth::status_handler))
+        .route("/auth/register", post(auth::register_handler))
+        .route("/auth/login", post(auth::login_handler))
+        .route("/auth/logout", post(auth::logout_handler));
+
+    let protected_api = Router::new()
+        .route("/me", get(|axum::Extension(user): axum::Extension<auth::AuthUser>| async move {
+            Json(serde_json::json!({ "username": user.username }))
+        }))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth::require_auth,
+        ));
 
     let app = Router::new()
-        .nest("/api", api_routes)
+        .nest("/api", public_api.merge(protected_api))
         .fallback(embed::static_handler)
+        .with_state(state)
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http());
 
