@@ -235,7 +235,7 @@ export function DashboardPage({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search apps..."
-              className="h-9 w-full rounded-xl border border-[#334155]/80 bg-[#182234]/75 backdrop-blur-md pl-8 pr-11 text-xs text-slate-100 placeholder:text-slate-400 focus:border-[#3b82f6] focus:outline-none"
+              className="h-9 w-full rounded-xl border border-white/15 bg-[#182234]/40 backdrop-blur-[4px] pl-8 pr-11 text-xs text-slate-100 placeholder:text-slate-300/70 focus:border-[#3b82f6] focus:outline-none"
             />
             <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 font-mono">
               ⌘K
@@ -261,7 +261,7 @@ export function DashboardPage({
         {/* Left Sidebar */}
         <aside className="w-full md:w-64 shrink-0 flex flex-col gap-3 overflow-y-auto pr-0.5">
           {/* Clock Card */}
-          <div className="rounded-2xl border border-[#334155]/70 bg-[#182234]/70 backdrop-blur-md px-4 py-3.5">
+          <div className="rounded-2xl border border-white/15 bg-[#182234]/40 backdrop-blur-[4px] px-4 py-3.5">
             <div className="text-2xl font-bold tracking-tight text-slate-50">
               {timeStr}
             </div>
@@ -274,7 +274,7 @@ export function DashboardPage({
           </div>
 
           {/* System Status Card */}
-          <div className="rounded-2xl border border-[#334155]/70 bg-[#182234]/70 backdrop-blur-md px-4 py-3.5">
+          <div className="rounded-2xl border border-white/15 bg-[#182234]/40 backdrop-blur-[4px] px-4 py-3.5">
             <div className="text-xs font-semibold text-slate-100 mb-2.5">
               System Status
             </div>
@@ -313,7 +313,7 @@ export function DashboardPage({
           </div>
 
           {/* Storage Card */}
-          <div className="rounded-2xl border border-[#334155]/70 bg-[#182234]/70 backdrop-blur-md px-4 py-3.5">
+          <div className="rounded-2xl border border-white/15 bg-[#182234]/40 backdrop-blur-[4px] px-4 py-3.5">
             <div className="flex items-center justify-between mb-2.5">
               <span className="text-xs font-semibold text-slate-100">
                 Storage
@@ -341,7 +341,7 @@ export function DashboardPage({
           </div>
 
           {/* Docker Summary Card */}
-          <div className="rounded-2xl border border-[#334155]/70 bg-[#182234]/70 backdrop-blur-md px-4 py-3.5 flex items-center justify-between">
+          <div className="rounded-2xl border border-white/15 bg-[#182234]/40 backdrop-blur-[4px] px-4 py-3.5 flex items-center justify-between">
             <div>
               <div className="text-xs font-semibold text-slate-100">Docker</div>
               <div className="text-[11px] text-slate-300/80 mt-0.5">
@@ -380,7 +380,7 @@ export function DashboardPage({
               {showFilesCard && (
                 <div
                   onClick={() => setFilesOpen(true)}
-                  className="group relative rounded-2xl border border-[#334155]/70 bg-[#1e293b]/65 backdrop-blur-md hover:border-[#475569] hover:bg-[#26354d]/75 p-5 flex flex-col items-center justify-center min-h-[148px] transition-colors cursor-pointer"
+                  className="group relative rounded-2xl border border-white/15 bg-[#1e293b]/35 backdrop-blur-[4px] hover:border-white/25 hover:bg-[#1e293b]/50 p-5 flex flex-col items-center justify-center min-h-[148px] transition-colors cursor-pointer"
                 >
                   <FilesAppLogo size={54} className="shadow-lg" />
                   <span className="mt-3.5 text-sm font-medium text-slate-100">
@@ -397,7 +397,7 @@ export function DashboardPage({
                       window.open(`http://${ip}:${app.url_port}`, '_blank', 'noopener')
                     }
                   }}
-                  className="group relative rounded-2xl border border-[#334155]/70 bg-[#1e293b]/65 backdrop-blur-md hover:border-[#475569] hover:bg-[#26354d]/75 p-5 flex flex-col items-center justify-center min-h-[148px] transition-colors cursor-pointer"
+                  className="group relative rounded-2xl border border-white/15 bg-[#1e293b]/35 backdrop-blur-[4px] hover:border-white/25 hover:bg-[#1e293b]/50 p-5 flex flex-col items-center justify-center min-h-[148px] transition-colors cursor-pointer"
                 >
                   <AppCardMenu
                     app={app}
