@@ -24,7 +24,20 @@ use axum::{
 use clap::Parser;
 use serde::Serialize;
 use tower_http::cors::CorsLayer;
-use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
+use tracing_subscriber::{
+    EnvFilter,
+    fmt::{format::Writer, time::FormatTime},
+    layer::SubscriberExt,
+    util::SubscriberInitExt,
+};
+
+struct LocalTimer;
+
+impl FormatTime for LocalTimer {
+    fn format_time(&self, w: &mut Writer<'_>) -> std::fmt::Result {
+        write!(w, "{}", chrono::Local::now().format("%Y-%m-%d %H:%M:%S"))
+    }
+}
 
 use crate::{config::AppConfig, db::Db, system::SystemMonitor};
 
@@ -71,6 +84,7 @@ async fn main() {
         )
         .with(
             tracing_subscriber::fmt::layer()
+                .with_timer(LocalTimer)
                 .with_target(false)
                 .compact(),
         )
