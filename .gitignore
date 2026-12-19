@@ -1,0 +1,12 @@
+/target
+/web/node_modules
+/web/dist
+/data
+/tasks
+*.db
+*.db-shm
+*.db-wal
+*.log
+.env*
+.DS_Store
+
