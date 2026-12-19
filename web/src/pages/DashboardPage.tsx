@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { apiFetch } from '../api/client'
 import { AccountMenu } from '../components/AccountMenu'
+import { AddAppModal } from '../components/AddAppModal'
 import { AppCardMenu } from '../components/AppCardMenu'
 import { CircularGauge } from '../components/CircularGauge'
 import { DockraLogo } from '../components/DockraLogo'
@@ -104,6 +105,7 @@ export function DashboardPage({
   const [wallpaperRev, setWallpaperRev] = useState(0)
   const [search, setSearch] = useState('')
   const [managedApp, setManagedApp] = useState<AppSummary | null>(null)
+  const [addAppOpen, setAddAppOpen] = useState(false)
   const [toastError, setToastError] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
 
@@ -350,6 +352,7 @@ export function DashboardPage({
             <button
               type="button"
               title="Add App"
+              onClick={() => setAddAppOpen(true)}
               className="h-8 w-8 rounded-lg hover:bg-[#151e32] flex items-center justify-center text-slate-300 transition-colors cursor-pointer"
             >
               <Plus className="h-4 w-4" />
@@ -431,6 +434,11 @@ export function DashboardPage({
         hostIp={ip}
         onClose={() => setManagedApp(null)}
         onSaved={refreshApps}
+      />
+      <AddAppModal
+        open={addAppOpen}
+        onClose={() => setAddAppOpen(false)}
+        onCreated={refreshApps}
       />
     </div>
   )

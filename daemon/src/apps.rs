@@ -731,3 +731,175 @@ pub async fn update_compose_handler(
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e }))).into_response(),
     }
 }
+
+#[derive(Deserialize)]
+pub struct CreateAppRequest {
+    pub name: String,
+    pub mode: String,
+    pub yaml: Option<String>,
+    pub image: Option<String>,
+    #[serde(default)]
+    pub ports: Vec<PortMapping>,
+    #[serde(default)]
+    pub volumes: Vec<VolumeMapping>,
+    #[serde(default)]
+    pub environment: Vec<EnvVar>,
+}
+
+pub async fn create_app_handler(
+    State(state): State<AppState>,
+    Json(body): Json<CreateAppRequest>,
+) -> Response {
+    let app_name = body.name.trim();
+    if app_name.is_empty()
+        || !app_name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "error": "App name must contain only letters, numbers, '-' or '_'"
+            })),
+        )
+            .into_response();
+    }
+
+    let stacks_dir = state.config.resolved_stacks_dir();
+    let app_dir = stacks_dir.join(app_name);
+    if app_dir.exists() {
+        return (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({ "error": "An app with this name already exists" })),
+        )
+            .into_response();
+    }
+
+    let compose_yaml = if body.mode == "yaml" {
+        let raw = body.yaml.unwrap_or_default();
+        if raw.trim().is_empty() || serde_yaml::from_str::<serde_yaml::Value>(&raw).is_err() {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": "Invalid Docker Compose YAML" })),
+            )
+                .into_response();
+        }
+        raw
+    } else {
+        let image = body.image.unwrap_or_default().trim().to_string();
+        if image.is_empty() {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": "Docker image is required" })),
+            )
+                .into_response();
+        }
+
+        let mut svc = serde_yaml::Mapping::new();
+        svc.insert(
+            serde_yaml::Value::String("image".into()),
+            serde_yaml::Value::String(image),
+        );
+        svc.insert(
+            serde_yaml::Value::String("restart".into()),
+            serde_yaml::Value::String("unless-stopped".into()),
+        );
+
+        let ports: Vec<serde_yaml::Value> = body
+            .ports
+            .into_iter()
+            .filter(|p| !p.host.trim().is_empty() && !p.container.trim().is_empty())
+            .map(|p| {
+                let proto = p.protocol.trim().to_lowercase();
+                let entry = if proto == "udp" {
+                    format!("{}:{}/udp", p.host.trim(), p.container.trim())
+                } else {
+                    format!("{}:{}", p.host.trim(), p.container.trim())
+                };
+                serde_yaml::Value::String(entry)
+            })
+            .collect();
+        if !ports.is_empty() {
+            svc.insert(
+                serde_yaml::Value::String("ports".into()),
+                serde_yaml::Value::Sequence(ports),
+            );
+        }
+
+        let vols: Vec<serde_yaml::Value> = body
+            .volumes
+            .into_iter()
+            .filter(|v| !v.host.trim().is_empty() && !v.container.trim().is_empty())
+            .map(|v| {
+                serde_yaml::Value::String(format!("{}:{}", v.host.trim(), v.container.trim()))
+            })
+            .collect();
+        if !vols.is_empty() {
+            svc.insert(
+                serde_yaml::Value::String("volumes".into()),
+                serde_yaml::Value::Sequence(vols),
+            );
+        }
+
+        let mut env_map = serde_yaml::Mapping::new();
+        for env in body.environment {
+            if !env.key.trim().is_empty() {
+                env_map.insert(
+                    serde_yaml::Value::String(env.key.trim().to_string()),
+                    serde_yaml::Value::String(env.value),
+                );
+            }
+        }
+        if !env_map.is_empty() {
+            svc.insert(
+                serde_yaml::Value::String("environment".into()),
+                serde_yaml::Value::Mapping(env_map),
+            );
+        }
+
+        let mut services = serde_yaml::Mapping::new();
+        services.insert(
+            serde_yaml::Value::String(app_name.to_string()),
+            serde_yaml::Value::Mapping(svc),
+        );
+
+        let mut root = serde_yaml::Mapping::new();
+        root.insert(
+            serde_yaml::Value::String("services".into()),
+            serde_yaml::Value::Mapping(services),
+        );
+
+        serde_yaml::to_string(&serde_yaml::Value::Mapping(root)).unwrap_or_default()
+    };
+
+    if let Err(e) = std::fs::create_dir_all(&app_dir) {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": format!("Failed to create stack dir: {e}") })),
+        )
+            .into_response();
+    }
+
+    let compose_path = app_dir.join("docker-compose.yml");
+    if let Err(e) = std::fs::write(&compose_path, &compose_yaml) {
+        let _ = std::fs::remove_dir_all(&app_dir);
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": format!("Failed to write compose file: {e}") })),
+        )
+            .into_response();
+    }
+
+    match run_compose(&app_dir, &["up", "-d"]).await {
+        Ok(output) => (
+            StatusCode::CREATED,
+            Json(serde_json::json!({ "ok": true, "id": app_name, "output": output })),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e })),
+        )
+            .into_response(),
+    }
+}

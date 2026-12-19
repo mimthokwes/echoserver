@@ -114,7 +114,10 @@ async fn main() {
             post(settings::upload_wallpaper_handler).delete(settings::delete_wallpaper_handler),
         )
         .route("/wallpaper", get(settings::serve_wallpaper_handler))
-        .route("/apps", get(apps::list_apps_handler))
+        .route(
+            "/apps",
+            get(apps::list_apps_handler).post(apps::create_app_handler),
+        )
         .route("/apps/{id}/action", post(apps::app_action_handler))
         .route(
             "/apps/{id}/compose",
