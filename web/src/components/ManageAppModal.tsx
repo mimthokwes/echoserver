@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { ExternalLink, Plus, X } from 'lucide-react'
 import { apiFetch, ApiError } from '../api/client'
 import type { AppSummary } from '../pages/DashboardPage'
+import { ContainerLogsView } from './ContainerLogsView'
+import { ContainerShellView } from './ContainerShellView'
 import { Badge, Button, Modal } from './ui'
 
 interface PortMapping {
@@ -465,12 +467,15 @@ export function ManageAppModal({
                 </div>
               )}
 
-              {!loading && active && (tab === 'logs' || tab === 'shell') && (
-                <div className="rounded-xl border border-[#24324a] bg-[#05080f] p-4 text-xs text-slate-400 font-mono">
-                  {tab === 'logs'
-                    ? 'Logs streaming will be enabled in Task 008.'
-                    : 'Interactive Shell (xterm.js) will be enabled in Task 008.'}
-                </div>
+              {!loading && active && tab === 'logs' && (
+                <ContainerLogsView
+                  containerId={active.container_id}
+                  serviceName={active.name}
+                />
+              )}
+
+              {!loading && active && tab === 'shell' && (
+                <ContainerShellView containerId={active.container_id} />
               )}
             </div>
 

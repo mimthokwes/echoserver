@@ -1,6 +1,7 @@
 mod apps;
 mod auth;
 mod config;
+mod containers;
 mod db;
 mod embed;
 mod settings;
@@ -126,6 +127,8 @@ async fn main() {
 
     let ws_routes = Router::new()
         .route("/system", get(system::ws_handler))
+        .route("/containers/{id}/logs", get(containers::logs_ws_handler))
+        .route("/containers/{id}/exec", get(containers::exec_ws_handler))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_auth,
