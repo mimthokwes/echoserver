@@ -7,25 +7,6 @@
 
 ---
 
-## Previews
-
-### Manage App Modal (Config, Logs &amp; Shell)
-Visual `docker-compose.yml` editor (image, ports, volumes, environment variables), live container logs streaming, and interactive PTY shell (`xterm.js`).
-
-![Dockra Manage App](docs/images/manage-app.png)
-
-### Docker Live Stats
-Real-time container resource monitor (`CPU %`, `MEM USAGE / LIMIT`, `MEM %`, `NET I/O`, `BLOCK I/O`, `PIDS`) with search and sorting.
-
-![Dockra Live Stats](docs/images/live-stats.png)
-
-### Files Manager &amp; Built-in Code Editor
-Fullscreen file browser with category folder emblems, extension-colored file icons, inline photo thumbnail previews, right-click context menus, USB drive automount/eject, and a built-in code editor.
-
-![Dockra Files Manager](docs/images/files-manager.png)
-
----
-
 ## Features
 
 - **Single Static Binary (`dockrad`)**: Frontend static assets are embedded directly into the Rust binary via `rust-embed` — zero Node.js runtime or reverse proxy required on the server.
