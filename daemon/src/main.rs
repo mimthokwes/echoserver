@@ -4,6 +4,7 @@ mod config;
 mod containers;
 mod db;
 mod embed;
+mod files;
 mod settings;
 mod system;
 
@@ -123,6 +124,17 @@ async fn main() {
             "/apps/{id}/compose",
             get(apps::get_compose_handler).put(apps::update_compose_handler),
         )
+        .route("/files/locations", get(files::locations_handler))
+        .route(
+            "/files",
+            get(files::list_files_handler).delete(files::delete_handler),
+        )
+        .route("/files/folder", post(files::create_folder_handler))
+        .route("/files/upload", post(files::upload_handler))
+        .route("/files/download", get(files::download_handler))
+        .route("/files/rename", post(files::rename_handler))
+        .route("/files/copy", post(files::copy_handler))
+        .route("/files/eject", post(files::eject_handler))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_auth,

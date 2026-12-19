@@ -13,6 +13,7 @@ import { AppCardMenu } from '../components/AppCardMenu'
 import { CircularGauge } from '../components/CircularGauge'
 import { DockraLogo } from '../components/DockraLogo'
 import { DockerLiveStatsModal } from '../components/DockerLiveStatsModal'
+import { FilesManagerModal } from '../components/FilesManagerModal'
 import { ManageAppModal } from '../components/ManageAppModal'
 import {
   SystemSettingsMenu,
@@ -108,6 +109,7 @@ export function DashboardPage({
   const [managedApp, setManagedApp] = useState<AppSummary | null>(null)
   const [addAppOpen, setAddAppOpen] = useState(false)
   const [statsOpen, setStatsOpen] = useState(false)
+  const [filesOpen, setFilesOpen] = useState(false)
   const [toastError, setToastError] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
 
@@ -364,7 +366,10 @@ export function DashboardPage({
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
             {showFilesCard && (
-              <div className="group relative rounded-2xl border border-[#24324a] bg-[#111827]/90 hover:border-[#334666] hover:bg-[#151e32]/90 p-6 flex flex-col items-center justify-center min-h-[168px] transition-colors cursor-pointer">
+              <div
+                onClick={() => setFilesOpen(true)}
+                className="group relative rounded-2xl border border-[#24324a] bg-[#111827]/90 hover:border-[#334666] hover:bg-[#151e32]/90 p-6 flex flex-col items-center justify-center min-h-[168px] transition-colors cursor-pointer"
+              >
                 <div className="h-14 w-14 rounded-2xl bg-[#2563eb] flex items-center justify-center text-white font-bold text-lg shadow-lg">
                   FL
                 </div>
@@ -446,6 +451,10 @@ export function DashboardPage({
       <DockerLiveStatsModal
         open={statsOpen}
         onClose={() => setStatsOpen(false)}
+      />
+      <FilesManagerModal
+        open={filesOpen}
+        onClose={() => setFilesOpen(false)}
       />
     </div>
   )
