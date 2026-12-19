@@ -209,10 +209,10 @@ export function DashboardPage({
   return (
     <div
       style={bgStyle}
-      className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col"
+      className="h-screen overflow-hidden bg-[#090d16] text-slate-100 flex flex-col"
     >
       {/* Top Bar */}
-      <header className="h-16 px-6 flex items-center justify-between gap-4">
+      <header className="h-14 shrink-0 px-6 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <SystemSettingsMenu
             settings={settings}
@@ -228,16 +228,16 @@ export function DashboardPage({
 
         {settings.show_search_bar ? (
           <div className="relative w-full max-w-xs">
-            <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               ref={searchRef}
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search apps..."
-              className="h-9 w-full rounded-xl border border-[#24324a] bg-[#111827]/90 pl-8 pr-11 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#2563eb] focus:outline-none"
+              className="h-9 w-full rounded-xl border border-[#334155]/80 bg-[#182234]/75 backdrop-blur-md pl-8 pr-11 text-xs text-slate-100 placeholder:text-slate-400 focus:border-[#3b82f6] focus:outline-none"
             />
-            <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-500 font-mono">
+            <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 font-mono">
               ⌘K
             </kbd>
           </div>
@@ -246,7 +246,7 @@ export function DashboardPage({
         )}
 
         <div className="flex items-center gap-2.5 shrink-0">
-          <DockraLogo size={34} />
+          <DockraLogo size={32} />
           <div className="leading-tight">
             <div className="text-sm font-semibold text-slate-50">Dockra</div>
             <div className="text-[11px] text-slate-400 font-mono">
@@ -257,15 +257,15 @@ export function DashboardPage({
       </header>
 
       {/* Main Content */}
-      <div className="flex-1 px-6 pb-8 pt-2 flex flex-col md:flex-row gap-6 max-w-7xl w-full mx-auto">
+      <div className="flex-1 min-h-0 px-6 pb-5 pt-1 flex flex-col md:flex-row gap-5 max-w-7xl w-full mx-auto overflow-hidden">
         {/* Left Sidebar */}
-        <aside className="w-full md:w-64 shrink-0 flex flex-col gap-3.5">
+        <aside className="w-full md:w-64 shrink-0 flex flex-col gap-3 overflow-y-auto pr-0.5">
           {/* Clock Card */}
-          <div className="rounded-2xl border border-[#24324a] bg-[#111827]/90 px-5 py-4">
-            <div className="text-3xl font-bold tracking-tight text-slate-50">
+          <div className="rounded-2xl border border-[#334155]/70 bg-[#182234]/70 backdrop-blur-md px-4 py-3.5">
+            <div className="text-2xl font-bold tracking-tight text-slate-50">
               {timeStr}
             </div>
-            <div className="text-[11px] text-slate-400 mt-1">
+            <div className="text-[11px] text-slate-300/80 mt-0.5">
               {dateStr}
               {sys
                 ? ` · ${formatUptime(sys.uptime_seconds)} · Load ${sys.load_avg_1m.toFixed(2)}`
@@ -274,11 +274,11 @@ export function DashboardPage({
           </div>
 
           {/* System Status Card */}
-          <div className="rounded-2xl border border-[#24324a] bg-[#111827]/90 px-5 py-4">
-            <div className="text-xs font-semibold text-slate-200 mb-3">
+          <div className="rounded-2xl border border-[#334155]/70 bg-[#182234]/70 backdrop-blur-md px-4 py-3.5">
+            <div className="text-xs font-semibold text-slate-100 mb-2.5">
               System Status
             </div>
-            <div className="flex items-center justify-around py-1">
+            <div className="flex items-center justify-around py-0.5">
               <CircularGauge
                 percent={sys?.cpu_percent ?? 0}
                 color="#10b981"
@@ -297,9 +297,9 @@ export function DashboardPage({
               />
             </div>
 
-            <div className="mt-4 pt-3 border-t border-[#1e293b] flex items-center justify-between text-[11px]">
-              <span className="text-slate-400">Network</span>
-              <div className="flex items-center gap-2.5 font-mono text-slate-200">
+            <div className="mt-3 pt-2.5 border-t border-[#334155]/60 flex items-center justify-between text-[11px]">
+              <span className="text-slate-300/80">Network</span>
+              <div className="flex items-center gap-2.5 font-mono text-slate-100">
                 <span className="inline-flex items-center gap-0.5">
                   <ArrowDown className="h-3 w-3 text-slate-400" />
                   {sys ? formatBytesPerSec(sys.net_rx_bytes_sec) : '0 B/s'}
@@ -313,26 +313,26 @@ export function DashboardPage({
           </div>
 
           {/* Storage Card */}
-          <div className="rounded-2xl border border-[#24324a] bg-[#111827]/90 px-5 py-4">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold text-slate-200">
+          <div className="rounded-2xl border border-[#334155]/70 bg-[#182234]/70 backdrop-blur-md px-4 py-3.5">
+            <div className="flex items-center justify-between mb-2.5">
+              <span className="text-xs font-semibold text-slate-100">
                 Storage
               </span>
               <Badge tone={sys?.storage.healthy !== false ? 'success' : 'warning'}>
                 {sys?.storage.healthy !== false ? 'Healthy' : 'High'}
               </Badge>
             </div>
-            <div className="h-1.5 w-full rounded-full bg-[#1e293b] overflow-hidden">
+            <div className="h-1.5 w-full rounded-full bg-[#0f172a]/70 overflow-hidden">
               <div
                 className="h-full rounded-full bg-[#38bdf8] transition-all duration-500"
                 style={{ width: `${Math.min(100, sys?.storage.percent ?? 0)}%` }}
               />
             </div>
-            <div className="mt-2.5 flex items-center justify-between text-[11px]">
-              <span className="text-slate-400">
+            <div className="mt-2 flex items-center justify-between text-[11px]">
+              <span className="text-slate-300/80">
                 {sys?.storage.label ?? 'Root Storage'}
               </span>
-              <span className="text-slate-200 font-mono">
+              <span className="text-slate-100 font-mono">
                 {sys
                   ? `${formatGB(sys.storage.used_bytes)} / ${formatGB(sys.storage.total_bytes)} GB (${Math.round(sys.storage.percent)}%)`
                   : '--'}
@@ -341,10 +341,10 @@ export function DashboardPage({
           </div>
 
           {/* Docker Summary Card */}
-          <div className="rounded-2xl border border-[#24324a] bg-[#111827]/90 px-5 py-4 flex items-center justify-between">
+          <div className="rounded-2xl border border-[#334155]/70 bg-[#182234]/70 backdrop-blur-md px-4 py-3.5 flex items-center justify-between">
             <div>
-              <div className="text-xs font-semibold text-slate-200">Docker</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">
+              <div className="text-xs font-semibold text-slate-100">Docker</div>
+              <div className="text-[11px] text-slate-300/80 mt-0.5">
                 {appsData
                   ? `${appsData.total_apps} Apps · ${appsData.running_containers}/${appsData.total_containers} Up`
                   : 'Loading...'}
@@ -362,74 +362,76 @@ export function DashboardPage({
         </aside>
 
         {/* Apps Grid */}
-        <main className="flex-1 min-w-0">
-          <div className="flex items-center justify-between mb-4">
+        <main className="flex-1 min-w-0 min-h-0 flex flex-col">
+          <div className="shrink-0 flex items-center justify-between mb-3.5">
             <h2 className="text-base font-semibold text-slate-100">Apps</h2>
             <button
               type="button"
               title="Add App"
               onClick={() => setAddAppOpen(true)}
-              className="h-8 w-8 rounded-lg hover:bg-[#151e32] flex items-center justify-center text-slate-300 transition-colors cursor-pointer"
+              className="h-8 w-8 rounded-lg hover:bg-[#1e293b]/80 flex items-center justify-center text-slate-200 transition-colors cursor-pointer"
             >
               <Plus className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-            {showFilesCard && (
-              <div
-                onClick={() => setFilesOpen(true)}
-                className="group relative rounded-2xl border border-[#24324a] bg-[#111827]/90 hover:border-[#334666] hover:bg-[#151e32]/90 p-6 flex flex-col items-center justify-center min-h-[168px] transition-colors cursor-pointer"
-              >
-                <FilesAppLogo size={56} className="shadow-lg" />
-                <span className="mt-4 text-sm font-medium text-slate-100">
-                  Files
-                </span>
-              </div>
-            )}
-
-            {filteredApps.map((app) => (
-              <div
-                key={app.id}
-                onClick={() => {
-                  if (app.url_port) {
-                    window.open(`http://${ip}:${app.url_port}`, '_blank', 'noopener')
-                  }
-                }}
-                className="group relative rounded-2xl border border-[#24324a] bg-[#111827]/90 hover:border-[#334666] hover:bg-[#151e32]/90 p-6 flex flex-col items-center justify-center min-h-[168px] transition-colors cursor-pointer"
-              >
-                <AppCardMenu
-                  app={app}
-                  hostIp={ip}
-                  onActionComplete={refreshApps}
-                  onManage={(target) => setManagedApp(target)}
-                  onError={(msg) => setToastError(msg)}
-                />
-
+          <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 content-start pb-2">
+              {showFilesCard && (
                 <div
-                  className="h-14 w-14 rounded-2xl flex items-center justify-center text-white font-bold text-lg shadow-lg"
-                  style={{ backgroundColor: app.color }}
+                  onClick={() => setFilesOpen(true)}
+                  className="group relative rounded-2xl border border-[#334155]/70 bg-[#1e293b]/65 backdrop-blur-md hover:border-[#475569] hover:bg-[#26354d]/75 p-5 flex flex-col items-center justify-center min-h-[148px] transition-colors cursor-pointer"
                 >
-                  {app.initials}
-                </div>
-
-                {app.total_count > 0 && (
-                  <span
-                    className={`mt-2.5 rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                      app.running_count === app.total_count
-                        ? 'bg-emerald-500/15 text-emerald-400'
-                        : 'bg-amber-500/15 text-amber-400'
-                    }`}
-                  >
-                    {app.running_count}/{app.total_count}
+                  <FilesAppLogo size={54} className="shadow-lg" />
+                  <span className="mt-3.5 text-sm font-medium text-slate-100">
+                    Files
                   </span>
-                )}
+                </div>
+              )}
 
-                <span className="mt-1.5 text-sm font-medium text-slate-100 text-center truncate max-w-full">
-                  {app.name}
-                </span>
-              </div>
-            ))}
+              {filteredApps.map((app) => (
+                <div
+                  key={app.id}
+                  onClick={() => {
+                    if (app.url_port) {
+                      window.open(`http://${ip}:${app.url_port}`, '_blank', 'noopener')
+                    }
+                  }}
+                  className="group relative rounded-2xl border border-[#334155]/70 bg-[#1e293b]/65 backdrop-blur-md hover:border-[#475569] hover:bg-[#26354d]/75 p-5 flex flex-col items-center justify-center min-h-[148px] transition-colors cursor-pointer"
+                >
+                  <AppCardMenu
+                    app={app}
+                    hostIp={ip}
+                    onActionComplete={refreshApps}
+                    onManage={(target) => setManagedApp(target)}
+                    onError={(msg) => setToastError(msg)}
+                  />
+
+                  <div
+                    className="h-14 w-14 rounded-2xl flex items-center justify-center text-white font-bold text-lg shadow-lg"
+                    style={{ backgroundColor: app.color }}
+                  >
+                    {app.initials}
+                  </div>
+
+                  {app.total_count > 0 && (
+                    <span
+                      className={`mt-2.5 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                        app.running_count === app.total_count
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : 'bg-amber-500/20 text-amber-300'
+                      }`}
+                    >
+                      {app.running_count}/{app.total_count}
+                    </span>
+                  )}
+
+                  <span className="mt-1.5 text-sm font-medium text-slate-100 text-center truncate max-w-full">
+                    {app.name}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
           {toastError && (
             <div className="fixed bottom-5 right-5 z-50 rounded-xl border border-red-500/30 bg-[#111827] px-4 py-2.5 text-xs text-red-300 shadow-2xl flex items-center gap-3">
