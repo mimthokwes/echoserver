@@ -9,11 +9,6 @@
 
 ## Previews
 
-### Main Dashboard
-Real-time host telemetry (CPU, SoC temperature, RAM, Network RX/TX, Storage, Uptime/Load), custom wallpaper support, and Docker apps grid with official app logos.
-
-![Dockra Main Dashboard](docs/images/dashboard.png)
-
 ### Manage App Modal (Config, Logs &amp; Shell)
 Visual `docker-compose.yml` editor (image, ports, volumes, environment variables), live container logs streaming, and interactive PTY shell (`xterm.js`).
 
