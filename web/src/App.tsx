@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { DockraLogo } from './components/DockraLogo'
+import { Badge } from './components/ui'
 
 interface HealthStatus {
   status: string
@@ -18,20 +20,18 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#090d16] text-slate-100 flex items-center justify-center p-6">
-      <div className="rounded-2xl border border-slate-800/80 bg-[#111827]/80 px-8 py-6 max-w-md w-full shadow-2xl">
-        <div className="flex items-center gap-3 mb-4">
-          <div className="h-9 w-9 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-white">
-            D
-          </div>
+      <div className="rounded-2xl border border-[#24324a] bg-[#111827] px-8 py-6 max-w-md w-full shadow-2xl">
+        <div className="flex items-center gap-3.5 mb-4">
+          <DockraLogo size={40} />
           <div>
-            <h1 className="text-lg font-semibold tracking-tight">Dockra</h1>
-            <p className="text-xs text-slate-400">Home Server &amp; Docker Dashboard</p>
+            <h1 className="text-lg font-semibold tracking-tight text-slate-50">Dockra</h1>
+            <p className="text-xs text-slate-400">Docker &amp; App Server Hub</p>
           </div>
         </div>
-        <div className="text-sm text-slate-300 border-t border-slate-800 pt-4">
+        <div className="text-sm text-slate-300 border-t border-[#24324a] pt-4">
           {health ? (
             <div className="flex items-center justify-between">
-              <span className="text-emerald-400 font-medium">Daemon Connected</span>
+              <Badge tone="success">Daemon Connected</Badge>
               <span className="text-xs text-slate-400 font-mono">
                 v{health.version} · {health.arch}
               </span>

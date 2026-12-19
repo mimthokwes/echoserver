@@ -1,1 +1,36 @@
 @import "tailwindcss";
+
+@theme {
+  --color-dockra-bg: #090d16;
+  --color-dockra-surface: #111827;
+  --color-dockra-card: #151e32;
+  --color-dockra-border: #24324a;
+  --color-dockra-primary: #2563eb;
+  --color-dockra-primary-hover: #1d4ed8;
+  --color-dockra-success: #10b981;
+  --color-dockra-warning: #f59e0b;
+  --color-dockra-danger: #ef4444;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-dockra-bg);
+    color: #f8fafc;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #24324a;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #334666;
+  }
+}
