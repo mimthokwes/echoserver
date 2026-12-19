@@ -380,10 +380,10 @@ export function DashboardPage({
               {showFilesCard && (
                 <div
                   onClick={() => setFilesOpen(true)}
-                  className="group relative rounded-2xl border border-white/15 bg-[#1e293b]/35 backdrop-blur-[4px] hover:border-white/25 hover:bg-[#1e293b]/50 p-5 flex flex-col items-center justify-center min-h-[148px] transition-colors cursor-pointer"
+                  className="group relative rounded-2xl border border-white/15 bg-[#1e293b]/35 backdrop-blur-[4px] hover:border-white/25 hover:bg-[#1e293b]/50 p-6 flex flex-col items-center justify-center min-h-[190px] transition-colors cursor-pointer"
                 >
-                  <FilesAppLogo size={54} className="shadow-lg" />
-                  <span className="mt-3.5 text-sm font-medium text-slate-100">
+                  <FilesAppLogo size={58} className="shadow-lg" />
+                  <span className="mt-4 text-sm font-medium text-slate-100">
                     Files
                   </span>
                 </div>
@@ -397,7 +397,7 @@ export function DashboardPage({
                       window.open(`http://${ip}:${app.url_port}`, '_blank', 'noopener')
                     }
                   }}
-                  className="group relative rounded-2xl border border-white/15 bg-[#1e293b]/35 backdrop-blur-[4px] hover:border-white/25 hover:bg-[#1e293b]/50 p-5 flex flex-col items-center justify-center min-h-[148px] transition-colors cursor-pointer"
+                  className="group relative rounded-2xl border border-white/15 bg-[#1e293b]/35 backdrop-blur-[4px] hover:border-white/25 hover:bg-[#1e293b]/50 p-6 flex flex-col items-center justify-center min-h-[190px] transition-colors cursor-pointer"
                 >
                   <AppCardMenu
                     app={app}
