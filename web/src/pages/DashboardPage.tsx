@@ -212,7 +212,7 @@ export function DashboardPage({
       className="h-screen overflow-hidden bg-[#090d16] text-slate-100 flex flex-col"
     >
       {/* Top Bar */}
-      <header className="h-14 shrink-0 px-6 flex items-center justify-between gap-4">
+      <header className="h-14 shrink-0 px-6 flex items-center justify-between gap-4 max-w-7xl w-full mx-auto">
         <div className="flex items-center gap-2">
           <SystemSettingsMenu
             settings={settings}
@@ -226,25 +226,6 @@ export function DashboardPage({
           />
         </div>
 
-        {settings.show_search_bar ? (
-          <div className="relative w-full max-w-xs">
-            <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              ref={searchRef}
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search apps..."
-              className="h-9 w-full rounded-xl border border-white/15 bg-[#182234]/40 backdrop-blur-[4px] pl-8 pr-11 text-xs text-slate-100 placeholder:text-slate-300/70 focus:border-[#3b82f6] focus:outline-none"
-            />
-            <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 font-mono">
-              ⌘K
-            </kbd>
-          </div>
-        ) : (
-          <div />
-        )}
-
         <div className="flex items-center gap-2.5 shrink-0">
           <DockraLogo size={32} />
           <div className="leading-tight">
@@ -257,9 +238,9 @@ export function DashboardPage({
       </header>
 
       {/* Main Content */}
-      <div className="flex-1 min-h-0 px-6 pb-5 pt-1 flex flex-col md:flex-row gap-5 max-w-7xl w-full mx-auto overflow-hidden">
+      <div className="flex-1 min-h-0 px-6 pb-5 pt-1 flex flex-col md:flex-row gap-6 max-w-7xl w-full mx-auto overflow-hidden">
         {/* Left Sidebar */}
-        <aside className="w-full md:w-64 shrink-0 flex flex-col gap-3 overflow-y-auto pr-0.5">
+        <aside className="w-full md:w-72 shrink-0 flex flex-col gap-3 overflow-y-auto pr-0.5">
           {/* Clock Card */}
           <div className="rounded-2xl border border-white/15 bg-[#182234]/40 backdrop-blur-[4px] px-4 py-3.5">
             <div className="text-2xl font-bold tracking-tight text-slate-50">
@@ -361,8 +342,25 @@ export function DashboardPage({
           </div>
         </aside>
 
-        {/* Apps Grid */}
+        {/* Right Main Column: Full-Width Search + Apps Grid */}
         <main className="flex-1 min-w-0 min-h-0 flex flex-col">
+          {settings.show_search_bar && (
+            <div className="relative w-full shrink-0 mb-5">
+              <Search className="h-4 w-4 text-slate-300/80 absolute left-4 top-1/2 -translate-y-1/2" />
+              <input
+                ref={searchRef}
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search..."
+                className="h-11 w-full rounded-xl border border-white/15 bg-[#182234]/40 backdrop-blur-[4px] pl-11 pr-14 text-sm text-slate-100 placeholder:text-slate-300/70 focus:border-[#3b82f6] focus:outline-none"
+              />
+              <kbd className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 font-mono">
+                ⌘K
+              </kbd>
+            </div>
+          )}
+
           <div className="shrink-0 flex items-center justify-between mb-3.5">
             <h2 className="text-base font-semibold text-slate-100">Apps</h2>
             <button
@@ -380,9 +378,9 @@ export function DashboardPage({
               {showFilesCard && (
                 <div
                   onClick={() => setFilesOpen(true)}
-                  className="group relative rounded-2xl border border-white/15 bg-[#1e293b]/35 backdrop-blur-[4px] hover:border-white/25 hover:bg-[#1e293b]/50 p-6 flex flex-col items-center justify-center min-h-[190px] transition-colors cursor-pointer"
+                  className="group relative rounded-2xl border border-white/15 bg-[#1e293b]/35 backdrop-blur-[4px] hover:border-white/25 hover:bg-[#1e293b]/50 p-6 flex flex-col items-center justify-center min-h-[200px] transition-colors cursor-pointer"
                 >
-                  <FilesAppLogo size={58} className="shadow-lg" />
+                  <FilesAppLogo size={60} className="shadow-lg" />
                   <span className="mt-4 text-sm font-medium text-slate-100">
                     Files
                   </span>
@@ -397,7 +395,7 @@ export function DashboardPage({
                       window.open(`http://${ip}:${app.url_port}`, '_blank', 'noopener')
                     }
                   }}
-                  className="group relative rounded-2xl border border-white/15 bg-[#1e293b]/35 backdrop-blur-[4px] hover:border-white/25 hover:bg-[#1e293b]/50 p-6 flex flex-col items-center justify-center min-h-[190px] transition-colors cursor-pointer"
+                  className="group relative rounded-2xl border border-white/15 bg-[#1e293b]/35 backdrop-blur-[4px] hover:border-white/25 hover:bg-[#1e293b]/50 p-6 flex flex-col items-center justify-center min-h-[200px] transition-colors cursor-pointer"
                 >
                   <AppCardMenu
                     app={app}
