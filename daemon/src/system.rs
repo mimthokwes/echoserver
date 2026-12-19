@@ -13,8 +13,9 @@ use axum::{
 };
 use serde::Serialize;
 use sysinfo::{Components, Disks, Networks, System};
+use tokio::process::Command;
 
-use crate::AppState;
+use crate::{AppState, auth::get_host_identity};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct StorageSummary {
@@ -179,4 +180,103 @@ async fn handle_ws(mut socket: WebSocket, state: AppState) {
             break;
         }
     }
+}
+
+#[derive(Serialize)]
+pub struct SystemInfoResponse {
+    pub hostname: String,
+    pub ip: String,
+    pub arch: &'static str,
+    pub os_name: String,
+    pub kernel_version: String,
+}
+
+pub async fn info_handler() -> impl IntoResponse {
+    let (hostname, ip) = get_host_identity();
+    Json(SystemInfoResponse {
+        hostname,
+        ip,
+        arch: std::env::consts::ARCH,
+        os_name: System::long_os_version().unwrap_or_else(|| "Linux".to_string()),
+        kernel_version: System::kernel_version().unwrap_or_else(|| "unknown".to_string()),
+    })
+}
+
+pub async fn storage_handler(State(state): State<AppState>) -> impl IntoResponse {
+    let mut list = Vec::new();
+    let mon = state.monitor.lock().expect("monitor lock poisoned");
+    for d in &mon.disks {
+        let total = d.total_space().max(1);
+        let used = total.saturating_sub(d.available_space());
+        let percent = (used as f32 / total as f32) * 100.0;
+        list.push(serde_json::json!({
+            "label": d.name().to_string_lossy(),
+            "mount_point": d.mount_point().to_string_lossy(),
+            "used_bytes": used,
+            "total_bytes": total,
+            "percent": percent,
+            "healthy": percent < 90.0,
+        }));
+    }
+    Json(list)
+}
+
+pub fn spawn_usb_automount(state: AppState) {
+    tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(Duration::from_secs(5));
+        loop {
+            ticker.tick().await;
+            let enabled = state
+                .db
+                .get_setting("automount_usb")
+                .map(|v| v != "false")
+                .unwrap_or(true);
+            if !enabled {
+                continue;
+            }
+
+            let Ok(mounts) = tokio::fs::read_to_string("/proc/mounts").await else {
+                continue;
+            };
+
+            let Ok(entries) = std::fs::read_dir("/sys/block") else {
+                continue;
+            };
+
+            for entry in entries.flatten() {
+                let dev_name = entry.file_name().to_string_lossy().to_string();
+                if !dev_name.starts_with("sd") {
+                    continue;
+                }
+                let removable_path = entry.path().join("removable");
+                let is_removable = std::fs::read_to_string(removable_path)
+                    .map(|s| s.trim() == "1")
+                    .unwrap_or(false);
+                if !is_removable {
+                    continue;
+                }
+
+                if let Ok(parts) = std::fs::read_dir(entry.path()) {
+                    for part in parts.flatten() {
+                        let pname = part.file_name().to_string_lossy().to_string();
+                        if !pname.starts_with(&dev_name) {
+                            continue;
+                        }
+                        let dev_node = format!("/dev/{pname}");
+                        if mounts.contains(&dev_node) || !std::path::Path::new(&dev_node).exists() {
+                            continue;
+                        }
+                        let target = state.config.data_dir.join("Media").join(&pname);
+                        if tokio::fs::create_dir_all(&target).await.is_ok() {
+                            let _ = Command::new("mount")
+                                .arg(&dev_node)
+                                .arg(&target)
+                                .status()
+                                .await;
+                        }
+                    }
+                }
+            }
+        }
+    });
 }

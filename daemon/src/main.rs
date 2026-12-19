@@ -71,6 +71,8 @@ async fn main() {
         monitor: SystemMonitor::new(),
     };
 
+    system::spawn_usb_automount(state.clone());
+
     let addr: SocketAddr = format!("{}:{}", cfg.host, cfg.port)
         .parse()
         .expect("invalid host/port");
@@ -103,7 +105,9 @@ async fn main() {
             }),
         )
         .route("/auth/account", patch(auth::update_account_handler))
+        .route("/system/info", get(system::info_handler))
         .route("/system/status", get(system::status_handler))
+        .route("/system/storage", get(system::storage_handler))
         .route("/system/check-update", post(settings::check_update_handler))
         .route("/system/power", post(settings::power_handler))
         .route(
