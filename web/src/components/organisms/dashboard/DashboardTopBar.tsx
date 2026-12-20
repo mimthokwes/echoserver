@@ -4,6 +4,7 @@ import {
   SystemSettingsMenu,
   type DockraSettings,
 } from '../../SystemSettingsMenu'
+import type { UpdateCheckResult } from '../../UpdateModal'
 
 interface DashboardTopBarProps {
   hostname: string
@@ -14,6 +15,7 @@ interface DashboardTopBarProps {
   onWallpaperUpdated: () => void
   onUsernameUpdated: (nextUsername: string) => void
   onLogout: () => void
+  onUpdateAvailable?: (info: UpdateCheckResult) => void
 }
 
 export function DashboardTopBar({
@@ -25,6 +27,7 @@ export function DashboardTopBar({
   onWallpaperUpdated,
   onUsernameUpdated,
   onLogout,
+  onUpdateAvailable,
 }: DashboardTopBarProps) {
   return (
     <header className="h-14 shrink-0 px-4 md:px-6 flex items-center justify-between gap-4 max-w-7xl w-full mx-auto border-b border-[#1e293b]/70 md:border-b-0">
@@ -36,6 +39,7 @@ export function DashboardTopBar({
           settings={settings}
           onSettingsChange={onSettingsChange}
           onWallpaperUpdated={onWallpaperUpdated}
+          onUpdateAvailable={onUpdateAvailable}
         />
         <AccountMenu
           username={username}

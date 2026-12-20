@@ -6,6 +6,7 @@ import { DockerLiveStatsModal } from '../components/DockerLiveStatsModal'
 import { FilesManagerModal } from '../components/FilesManagerModal'
 import { ManageAppModal } from '../components/ManageAppModal'
 import type { DockraSettings } from '../components/SystemSettingsMenu'
+import { UpdateModal, type UpdateCheckResult } from '../components/UpdateModal'
 import { SearchBar } from '../components/molecules/SearchBar'
 import { AppsGrid } from '../components/organisms/dashboard/AppsGrid'
 import { DashboardSidebar } from '../components/organisms/dashboard/DashboardSidebar'
@@ -55,12 +56,18 @@ export function DashboardPage({
   const [wallpaperModalOpen, setWallpaperModalOpen] = useState(false)
   const [bgMenu, setBgMenu] = useState<{ x: number; y: number } | null>(null)
   const [toastError, setToastError] = useState<string | null>(null)
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null)
   const [mobileTab, setMobileTab] = useState<MobileTab>('apps')
   const searchRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     apiFetch<DockraSettings>('/api/settings')
       .then(setSettings)
+      .catch(() => {})
+    apiFetch<UpdateCheckResult>('/api/system/check-update', { method: 'POST' })
+      .then((res) => {
+        if (!res.up_to_date) setUpdateInfo(res)
+      })
       .catch(() => {})
   }, [])
 
@@ -145,6 +152,7 @@ export function DashboardPage({
         onWallpaperUpdated={() => setWallpaperRev((r) => r + 1)}
         onUsernameUpdated={onUsernameUpdated}
         onLogout={onLogout}
+        onUpdateAvailable={setUpdateInfo}
       />
 
       <div className="flex-1 min-h-0 px-4 md:px-6 pb-24 md:pb-5 pt-2 md:pt-1 flex flex-col md:flex-row gap-6 max-w-7xl w-full mx-auto overflow-y-auto md:overflow-hidden">
@@ -209,6 +217,7 @@ export function DashboardPage({
             onUsernameUpdated={onUsernameUpdated}
             onLogout={onLogout}
             onError={setToastError}
+            onUpdateAvailable={setUpdateInfo}
           />
         )}
       </div>
@@ -239,6 +248,7 @@ export function DashboardPage({
         onSettingsChange={setSettings}
         onWallpaperUpdated={() => setWallpaperRev((r) => r + 1)}
       />
+      <UpdateModal info={updateInfo} onClose={() => setUpdateInfo(null)} />
 
       {bgMenu && (
         <div

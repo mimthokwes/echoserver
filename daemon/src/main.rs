@@ -142,6 +142,7 @@ async fn main() {
         .route("/system/status", get(system::status_handler))
         .route("/system/storage", get(system::storage_handler))
         .route("/system/check-update", post(settings::check_update_handler))
+        .route("/system/apply-update", post(settings::apply_update_handler))
         .route("/system/power", post(settings::power_handler))
         .route(
             "/settings",

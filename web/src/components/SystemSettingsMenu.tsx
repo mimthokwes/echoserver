@@ -4,6 +4,8 @@ import { apiFetch, ApiError } from '../api/client'
 import { WallpaperModal } from './organisms/dashboard/WallpaperModal'
 import { Popover, ToggleSwitch } from './ui'
 
+import type { UpdateCheckResult } from './UpdateModal'
+
 export interface DockraSettings {
   show_search_bar: boolean
   webui_port: number
@@ -17,12 +19,14 @@ interface SystemSettingsMenuProps {
   settings: DockraSettings
   onSettingsChange: (next: DockraSettings) => void
   onWallpaperUpdated: () => void
+  onUpdateAvailable?: (info: UpdateCheckResult) => void
 }
 
 export function SystemSettingsMenu({
   settings,
   onSettingsChange,
   onWallpaperUpdated,
+  onUpdateAvailable,
 }: SystemSettingsMenuProps) {
   const [open, setOpen] = useState(false)
   const [wallpaperModal, setWallpaperModal] = useState(false)
@@ -48,11 +52,14 @@ export function SystemSettingsMenu({
   async function handleCheckUpdate() {
     setUpdateMsg('Checking...')
     try {
-      const res = await apiFetch<{ up_to_date: boolean; latest_version: string }>(
-        '/api/system/check-update',
-        { method: 'POST' },
-      )
+      const res = await apiFetch<UpdateCheckResult>('/api/system/check-update', {
+        method: 'POST',
+      })
       setUpdateMsg(res.up_to_date ? 'Up to date' : `v${res.latest_version} ready`)
+      if (!res.up_to_date) {
+        setOpen(false)
+        onUpdateAvailable?.(res)
+      }
     } catch {
       setUpdateMsg('Check failed')
     }

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { apiFetch, ApiError } from '../../../api/client'
 import type { DockraSettings } from '../../SystemSettingsMenu'
+import type { UpdateCheckResult } from '../../UpdateModal'
 import { ToggleSwitch } from '../../ui'
 
 interface MobileSettingsViewProps {
@@ -24,6 +25,7 @@ interface MobileSettingsViewProps {
   onUsernameUpdated: (nextUsername: string) => void
   onLogout: () => void
   onError: (msg: string) => void
+  onUpdateAvailable?: (info: UpdateCheckResult) => void
 }
 
 export function MobileSettingsView({
@@ -34,6 +36,7 @@ export function MobileSettingsView({
   onUsernameUpdated,
   onLogout,
   onError,
+  onUpdateAvailable,
 }: MobileSettingsViewProps) {
   const [editingPort, setEditingPort] = useState(false)
   const [portDraft, setPortDraft] = useState(String(settings.webui_port))
@@ -84,10 +87,13 @@ export function MobileSettingsView({
     setCheckingUpdate(true)
     setUpdateMsg(null)
     try {
-      const res = await apiFetch<{ up_to_date: boolean; latest: string }>(
-        '/api/system/updates/check',
-      )
-      setUpdateMsg(res.up_to_date ? 'Up to date' : `v${res.latest} available`)
+      const res = await apiFetch<UpdateCheckResult>('/api/system/check-update', {
+        method: 'POST',
+      })
+      setUpdateMsg(res.up_to_date ? 'Up to date' : `v${res.latest_version} ready`)
+      if (!res.up_to_date) {
+        onUpdateAvailable?.(res)
+      }
     } catch {
       setUpdateMsg('Check failed')
     } finally {

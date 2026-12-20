@@ -199,13 +199,168 @@ pub async fn serve_wallpaper_handler(State(state): State<AppState>) -> Response 
         .into_response()
 }
 
+fn parse_semver(v: &str) -> (u64, u64, u64) {
+    let clean = v.trim().trim_start_matches('v');
+    let mut parts = clean.split('.').map(|p| p.parse::<u64>().unwrap_or(0));
+    (
+        parts.next().unwrap_or(0),
+        parts.next().unwrap_or(0),
+        parts.next().unwrap_or(0),
+    )
+}
+
 pub async fn check_update_handler() -> impl IntoResponse {
     let current = env!("CARGO_PKG_VERSION");
-    Json(serde_json::json!({
-        "current_version": current,
-        "latest_version": current,
-        "up_to_date": true
-    }))
+    let output = Command::new("curl")
+        .args([
+            "-fsSL",
+            "--max-time",
+            "8",
+            "-H",
+            "Accept: application/vnd.github+json",
+            "-H",
+            "User-Agent: dockrad",
+            "https://api.github.com/repos/mimthokwes/dockra/releases/latest",
+        ])
+        .output()
+        .await;
+
+    if let Ok(out) = output
+        && out.status.success()
+        && let Ok(json) = serde_json::from_slice::<serde_json::Value>(&out.stdout)
+        && let Some(tag) = json.get("tag_name").and_then(|v| v.as_str())
+    {
+        let latest = tag.trim_start_matches('v');
+        let up_to_date = parse_semver(latest) <= parse_semver(current);
+        let release_url = json
+            .get("html_url")
+            .and_then(|v| v.as_str())
+            .unwrap_or("https://github.com/mimthokwes/dockra/releases/latest");
+        return (
+            StatusCode::OK,
+            Json(serde_json::json!({
+                "current_version": current,
+                "latest_version": latest,
+                "up_to_date": up_to_date,
+                "release_url": release_url
+            })),
+        )
+            .into_response();
+    }
+
+    (
+        StatusCode::BAD_GATEWAY,
+        Json(serde_json::json!({
+            "error": "Failed to reach GitHub releases",
+            "current_version": current,
+            "latest_version": current,
+            "up_to_date": true
+        })),
+    )
+        .into_response()
+}
+
+pub async fn apply_update_handler() -> Response {
+    let bin_name = match std::env::consts::ARCH {
+        "aarch64" => "dockrad-linux-arm64",
+        "x86_64" => "dockrad-linux-amd64",
+        other => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": format!("Unsupported arch: {other}") })),
+            )
+                .into_response();
+        }
+    };
+
+    let exe_path = match std::env::current_exe() {
+        Ok(p) => p,
+        Err(err) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": format!("Cannot locate binary: {err}") })),
+            )
+                .into_response();
+        }
+    };
+
+    let tmp_path = std::path::PathBuf::from("/tmp/dockrad.new");
+    let download_url =
+        format!("https://github.com/mimthokwes/dockra/releases/latest/download/{bin_name}");
+
+    let dl = Command::new("curl")
+        .args([
+            "-fsSL",
+            "--max-time",
+            "120",
+            "-o",
+            tmp_path.to_str().unwrap_or("/tmp/dockrad.new"),
+            &download_url,
+        ])
+        .output()
+        .await;
+
+    match dl {
+        Ok(out) if out.status.success() => {}
+        Ok(out) => {
+            let msg = String::from_utf8_lossy(&out.stderr);
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(serde_json::json!({ "error": format!("Download failed: {msg}") })),
+            )
+                .into_response();
+        }
+        Err(err) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": format!("curl failed: {err}") })),
+            )
+                .into_response();
+        }
+    }
+
+    let _ = Command::new("chmod")
+        .args(["755", tmp_path.to_str().unwrap_or("/tmp/dockrad.new")])
+        .status()
+        .await;
+
+    let mv = Command::new("mv")
+        .args([
+            "-f",
+            tmp_path.to_str().unwrap_or("/tmp/dockrad.new"),
+            exe_path.to_str().unwrap_or("/usr/local/bin/dockrad"),
+        ])
+        .output()
+        .await;
+
+    match mv {
+        Ok(out) if out.status.success() => {}
+        Ok(out) => {
+            let msg = String::from_utf8_lossy(&out.stderr);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": format!("Replace binary failed: {msg}") })),
+            )
+                .into_response();
+        }
+        Err(err) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": format!("Replace binary failed: {err}") })),
+            )
+                .into_response();
+        }
+    }
+
+    tokio::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+        let _ = Command::new("systemctl")
+            .args(["restart", "dockrad.service"])
+            .status()
+            .await;
+    });
+
+    (StatusCode::OK, Json(serde_json::json!({ "ok": true }))).into_response()
 }
 
 pub async fn power_handler(Json(body): Json<PowerRequest>) -> Response {
