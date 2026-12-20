@@ -18,7 +18,7 @@ pub(super) fn hash_password(password: &str) -> Result<String, String> {
         .map_err(|e| format!("password hash failed: {e}"))
 }
 
-pub(super) fn verify_password(password: &str, hash: &str) -> bool {
+pub fn verify_password(password: &str, hash: &str) -> bool {
     let Ok(parsed) = PasswordHash::new(hash) else {
         return false;
     };

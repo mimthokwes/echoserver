@@ -3,6 +3,7 @@ mod handlers;
 mod middleware;
 mod models;
 
+pub use crypto::verify_password;
 pub use handlers::{
     get_host_identity, login_handler, logout_handler, register_handler, status_handler,
     update_account_handler,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   ChevronRight,
   Download,
@@ -43,6 +43,10 @@ export function MobileSettingsView({
   const [checkingUpdate, setCheckingUpdate] = useState(false)
   const [updateMsg, setUpdateMsg] = useState<string | null>(null)
   const [powerConfirm, setPowerConfirm] = useState<'reboot' | 'shutdown' | null>(null)
+  const [powerPassword, setPowerPassword] = useState('')
+  const [powerError, setPowerError] = useState<string | null>(null)
+  const [powerSubmitting, setPowerSubmitting] = useState(false)
+  const [confirmLogout, setConfirmLogout] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [newUsername, setNewUsername] = useState(username)
   const [currentPassword, setCurrentPassword] = useState('')
@@ -101,15 +105,28 @@ export function MobileSettingsView({
     }
   }
 
-  async function handlePower(action: 'reboot' | 'shutdown') {
+  async function handlePower(e: FormEvent, action: 'reboot' | 'shutdown') {
+    e.preventDefault()
+    if (!powerPassword) {
+      setPowerError('Password is required')
+      return
+    }
+    setPowerError(null)
+    setPowerSubmitting(true)
     try {
       await apiFetch('/api/system/power', {
         method: 'POST',
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({
+          action: action === 'reboot' ? 'restart' : 'shutdown',
+          password: powerPassword,
+        }),
       })
+      setPowerPassword('')
       setPowerConfirm(null)
     } catch (err) {
-      onError(err instanceof ApiError ? err.message : `Failed to ${action}`)
+      setPowerError(err instanceof ApiError ? err.message : `Failed to ${action}`)
+    } finally {
+      setPowerSubmitting(false)
     }
   }
 
@@ -347,7 +364,11 @@ export function MobileSettingsView({
       <div className="rounded-2xl border border-[#24324a] bg-[#151e32] divide-y divide-[#24324a] overflow-hidden">
         <button
           type="button"
-          onClick={() => setPowerConfirm('reboot')}
+          onClick={() => {
+            setPowerPassword('')
+            setPowerError(null)
+            setPowerConfirm('reboot')
+          }}
           className="w-full min-h-[48px] px-3.5 flex items-center justify-between gap-3 text-left cursor-pointer"
         >
           <div className="flex items-center gap-3 text-sm font-semibold text-amber-300">
@@ -359,7 +380,11 @@ export function MobileSettingsView({
 
         <button
           type="button"
-          onClick={() => setPowerConfirm('shutdown')}
+          onClick={() => {
+            setPowerPassword('')
+            setPowerError(null)
+            setPowerConfirm('shutdown')
+          }}
           className="w-full min-h-[48px] px-3.5 flex items-center justify-between gap-3 text-left cursor-pointer"
         >
           <div className="flex items-center gap-3 text-sm font-semibold text-red-400">
@@ -371,39 +396,66 @@ export function MobileSettingsView({
 
         <button
           type="button"
-          onClick={handleLogout}
-          className="w-full min-h-[48px] px-3.5 flex items-center justify-between gap-3 text-left cursor-pointer"
+          onClick={() => {
+            if (!confirmLogout) {
+              setConfirmLogout(true)
+              return
+            }
+            setConfirmLogout(false)
+            void handleLogout()
+          }}
+          className={`w-full min-h-[48px] px-3.5 flex items-center justify-between gap-3 text-left cursor-pointer transition-colors ${
+            confirmLogout ? 'bg-red-500/15' : ''
+          }`}
         >
           <div className="flex items-center gap-3 text-sm font-semibold text-red-400">
             <LogOut className="h-4 w-4" aria-hidden="true" />
-            <span>Logout</span>
+            <span>{confirmLogout ? 'Are you sure?' : 'Logout'}</span>
           </div>
           <ChevronRight className="h-4 w-4 text-slate-400" />
         </button>
       </div>
 
       {powerConfirm && (
-        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 flex items-center justify-between gap-3">
+        <form
+          onSubmit={(e) => handlePower(e, powerConfirm)}
+          className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 flex flex-col gap-2.5"
+        >
           <span className="text-xs font-medium text-amber-200">
-            Confirm {powerConfirm === 'reboot' ? 'restart' : 'shutdown'} host?
+            Enter password to {powerConfirm === 'reboot' ? 'restart' : 'shutdown'} host:
           </span>
-          <div className="flex items-center gap-2">
+          <input
+            type="password"
+            value={powerPassword}
+            onChange={(e) => setPowerPassword(e.target.value)}
+            placeholder="Password"
+            autoFocus
+            className="h-10 w-full rounded-xl border border-amber-500/30 bg-[#090d16] px-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+          />
+          {powerError && (
+            <span className="text-xs text-red-400">{powerError}</span>
+          )}
+          <div className="flex items-center justify-end gap-2">
             <button
               type="button"
-              onClick={() => handlePower(powerConfirm)}
-              className="h-9 px-3 rounded-lg bg-amber-500 text-xs font-semibold text-slate-950 cursor-pointer"
-            >
-              Confirm
-            </button>
-            <button
-              type="button"
-              onClick={() => setPowerConfirm(null)}
+              onClick={() => {
+                setPowerConfirm(null)
+                setPowerPassword('')
+                setPowerError(null)
+              }}
               className="h-9 px-3 rounded-lg text-xs text-slate-300 cursor-pointer"
             >
               Cancel
             </button>
+            <button
+              type="submit"
+              disabled={powerSubmitting || !powerPassword}
+              className="h-9 px-3.5 rounded-lg bg-amber-500 text-xs font-semibold text-slate-950 disabled:opacity-50 cursor-pointer"
+            >
+              {powerSubmitting ? 'Verifying...' : 'Confirm'}
+            </button>
           </div>
-        </div>
+        </form>
       )}
     </div>
   )

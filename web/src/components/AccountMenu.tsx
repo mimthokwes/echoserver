@@ -21,6 +21,7 @@ export function AccountMenu({
   const [newPassword, setNewPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [confirmLogout, setConfirmLogout] = useState(false)
 
   const initial = (username.trim()[0] ?? 'A').toUpperCase()
 
@@ -71,6 +72,7 @@ export function AccountMenu({
         setOpen(false)
         setEditMode(null)
         setError(null)
+        setConfirmLogout(false)
       }}
       align="left"
       widthClass="w-72"
@@ -94,12 +96,21 @@ export function AccountMenu({
           <button
             type="button"
             onClick={() => {
+              if (!confirmLogout) {
+                setConfirmLogout(true)
+                return
+              }
+              setConfirmLogout(false)
               setOpen(false)
               onLogout()
             }}
-            className="rounded-lg bg-red-500/15 hover:bg-red-500/25 px-2.5 py-1 text-[11px] font-medium text-red-400 transition-colors cursor-pointer"
+            className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+              confirmLogout
+                ? 'bg-red-500 text-white hover:bg-red-600'
+                : 'bg-red-500/15 hover:bg-red-500/25 text-red-400'
+            }`}
           >
-            Logout
+            {confirmLogout ? 'Are you sure?' : 'Logout'}
           </button>
         </div>
 

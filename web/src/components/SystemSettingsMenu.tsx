@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Check, Power, RotateCw, Settings } from 'lucide-react'
 import { apiFetch, ApiError } from '../api/client'
 import { WallpaperModal } from './organisms/dashboard/WallpaperModal'
@@ -36,6 +36,9 @@ export function SystemSettingsMenu({
   const [confirmPower, setConfirmPower] = useState<'restart' | 'shutdown' | null>(
     null,
   )
+  const [powerPassword, setPowerPassword] = useState('')
+  const [powerError, setPowerError] = useState<string | null>(null)
+  const [powerSubmitting, setPowerSubmitting] = useState(false)
   const [updateMsg, setUpdateMsg] = useState('Up to date')
   const [error, setError] = useState<string | null>(null)
 
@@ -67,13 +70,29 @@ export function SystemSettingsMenu({
     }
   }
 
-  async function handlePower(action: 'restart' | 'shutdown') {
-    await apiFetch('/api/system/power', {
-      method: 'POST',
-      body: JSON.stringify({ action }),
-    })
-    setConfirmPower(null)
-    setOpen(false)
+  async function handlePower(e: FormEvent, action: 'restart' | 'shutdown') {
+    e.preventDefault()
+    if (!powerPassword) {
+      setPowerError('Password is required')
+      return
+    }
+    setPowerError(null)
+    setPowerSubmitting(true)
+    try {
+      await apiFetch('/api/system/power', {
+        method: 'POST',
+        body: JSON.stringify({ action, password: powerPassword }),
+      })
+      setPowerPassword('')
+      setConfirmPower(null)
+      setOpen(false)
+    } catch (err) {
+      setPowerError(
+        err instanceof ApiError ? err.message : `Failed to ${action}`,
+      )
+    } finally {
+      setPowerSubmitting(false)
+    }
   }
 
   return (
@@ -83,6 +102,8 @@ export function SystemSettingsMenu({
         onClose={() => {
           setOpen(false)
           setConfirmPower(null)
+          setPowerPassword('')
+          setPowerError(null)
         }}
         align="left"
         widthClass="w-80"
@@ -176,7 +197,11 @@ export function SystemSettingsMenu({
             <div className="border-t border-[#1e293b] grid grid-cols-2 divide-x divide-[#1e293b] text-xs">
               <button
                 type="button"
-                onClick={() => setConfirmPower('restart')}
+                onClick={() => {
+                  setPowerPassword('')
+                  setPowerError(null)
+                  setConfirmPower('restart')
+                }}
                 className="h-10 flex items-center justify-center gap-1.5 text-slate-300 hover:bg-[#151e32] cursor-pointer"
               >
                 <RotateCw className="h-3.5 w-3.5" />
@@ -184,7 +209,11 @@ export function SystemSettingsMenu({
               </button>
               <button
                 type="button"
-                onClick={() => setConfirmPower('shutdown')}
+                onClick={() => {
+                  setPowerPassword('')
+                  setPowerError(null)
+                  setConfirmPower('shutdown')
+                }}
                 className="h-10 flex items-center justify-center gap-1.5 text-red-400 hover:bg-red-500/10 cursor-pointer"
               >
                 <Power className="h-3.5 w-3.5" />
@@ -192,27 +221,45 @@ export function SystemSettingsMenu({
               </button>
             </div>
           ) : (
-            <div className="border-t border-[#1e293b] bg-red-500/10 px-4 py-2.5 flex items-center justify-between text-xs">
-              <span className="text-red-300">
-                Confirm {confirmPower}?
+            <form
+              onSubmit={(e) => handlePower(e, confirmPower)}
+              className="border-t border-[#1e293b] bg-red-500/10 px-4 py-3 flex flex-col gap-2 text-xs"
+            >
+              <span className="text-red-300 font-medium">
+                Enter password to {confirmPower}:
               </span>
-              <div className="flex items-center gap-2">
+              <input
+                type="password"
+                value={powerPassword}
+                onChange={(e) => setPowerPassword(e.target.value)}
+                placeholder="Password"
+                autoFocus
+                className="h-8 w-full rounded-lg border border-red-500/30 bg-[#090d16] px-2.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-red-400 focus:outline-none"
+              />
+              {powerError && (
+                <span className="text-[11px] text-red-400">{powerError}</span>
+              )}
+              <div className="flex items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => handlePower(confirmPower)}
-                  className="px-2.5 py-1 rounded bg-red-500/25 text-red-200 hover:bg-red-500/35 cursor-pointer"
-                >
-                  Yes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmPower(null)}
+                  onClick={() => {
+                    setConfirmPower(null)
+                    setPowerPassword('')
+                    setPowerError(null)
+                  }}
                   className="px-2 py-1 text-slate-400 hover:text-slate-200 cursor-pointer"
                 >
                   Cancel
                 </button>
+                <button
+                  type="submit"
+                  disabled={powerSubmitting || !powerPassword}
+                  className="px-2.5 py-1 rounded bg-red-500/30 text-red-100 hover:bg-red-500/45 disabled:opacity-50 cursor-pointer"
+                >
+                  {powerSubmitting ? 'Verifying...' : 'Confirm'}
+                </button>
               </div>
-            </div>
+            </form>
           )}
         </div>
       </Popover>

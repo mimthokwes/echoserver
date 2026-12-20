@@ -30,6 +30,8 @@ pub struct UpdateSettingsRequest {
 #[derive(Deserialize)]
 pub struct PowerRequest {
     pub action: String,
+    #[serde(default)]
+    pub password: String,
 }
 
 fn read_settings(state: &AppState) -> SettingsResponse {
@@ -378,7 +380,10 @@ pub async fn apply_update_handler() -> Response {
     (StatusCode::OK, Json(serde_json::json!({ "ok": true }))).into_response()
 }
 
-pub async fn power_handler(Json(body): Json<PowerRequest>) -> Response {
+pub async fn power_handler(
+    State(state): State<AppState>,
+    Json(body): Json<PowerRequest>,
+) -> Response {
     let cmd_arg = match body.action.as_str() {
         "restart" => "reboot",
         "shutdown" => "poweroff",
@@ -390,6 +395,40 @@ pub async fn power_handler(Json(body): Json<PowerRequest>) -> Response {
                 .into_response();
         }
     };
+
+    if body.password.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "Password is required" })),
+        )
+            .into_response();
+    }
+
+    let admin = match state.db.get_admin_user() {
+        Ok(Some(a)) => a,
+        Ok(None) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": "No admin account configured" })),
+            )
+                .into_response();
+        }
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": e })),
+            )
+                .into_response();
+        }
+    };
+
+    if !crate::auth::verify_password(&body.password, &admin.1) {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "error": "Incorrect password" })),
+        )
+            .into_response();
+    }
 
     tokio::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
