@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ExternalLink, X } from 'lucide-react'
+import { ArrowLeft, ExternalLink, X } from 'lucide-react'
 import { apiFetch, ApiError } from '../api/client'
 import type {
   AppSummary,
@@ -80,28 +80,46 @@ export function ManageAppModal({
   }
 
   return (
-    <Modal open={!!app} onClose={onClose} maxWidthClass="max-w-4xl">
-      <div className="flex flex-col max-h-[85vh]">
+    <Modal open={!!app} onClose={onClose} maxWidthClass="max-w-4xl" mobileFullScreen>
+      <div className="h-full md:h-auto md:max-h-[85vh] flex flex-col bg-[#090d16] md:bg-transparent">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#1e293b] flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <AppIcon
-              name={app.name}
-              images={app.images}
-              initials={app.initials}
-              color={app.color}
-              size="sm"
-            />
-            <span className="text-base font-semibold text-slate-50">
-              {app.name}
-            </span>
-            <Badge tone={app.running_count === app.total_count ? 'success' : 'warning'}>
-              {app.running_count}/{app.total_count}
-            </Badge>
+        <div className="px-4 md:px-6 py-3 md:py-4 border-b border-[#1e293b] bg-[#0f172a] md:bg-transparent flex items-center justify-between gap-3 md:gap-4 shrink-0">
+          <div className="flex items-center gap-2.5 md:gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Back"
+              className="md:hidden h-11 w-11 shrink-0 rounded-xl border border-[#24324a] bg-[#151e32] flex items-center justify-center text-slate-200 cursor-pointer"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+            <div className="hidden md:block">
+              <AppIcon
+                name={app.name}
+                images={app.images}
+                initials={app.initials}
+                color={app.color}
+                size="sm"
+              />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm md:text-base font-semibold text-slate-50 truncate">
+                {app.name}
+              </div>
+              <div className="md:hidden text-[11px] text-emerald-300 truncate">
+                {app.running_count}/{app.total_count} Running
+                {app.url_port ? ` · :${app.url_port}` : ''}
+              </div>
+            </div>
+            <div className="hidden md:block">
+              <Badge tone={app.running_count === app.total_count ? 'success' : 'warning'}>
+                {app.running_count}/{app.total_count}
+              </Badge>
+            </div>
           </div>
 
           {active && (
-            <div className="hidden sm:flex items-center gap-2 rounded-full border border-[#24324a] bg-[#0b1120] px-3 py-1 text-[11px] font-mono text-slate-400">
+            <div className="hidden lg:flex items-center gap-2 rounded-full border border-[#24324a] bg-[#0b1120] px-3 py-1 text-[11px] font-mono text-slate-400">
               <span>{active.container_id ?? 'not created'}</span>
               <span>·</span>
               <span className={active.running ? 'text-emerald-400' : 'text-slate-500'}>
@@ -110,22 +128,25 @@ export function ManageAppModal({
             </div>
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {app.url_port && (
               <Button
                 size="sm"
+                className="h-11 md:h-8 px-3.5 md:px-3 rounded-xl md:rounded-lg"
                 onClick={() =>
                   window.open(`http://${hostIp}:${app.url_port}`, '_blank', 'noopener')
                 }
               >
-                Open :{app.url_port}
+                <span className="md:hidden">Open</span>
+                <span className="hidden md:inline">Open :{app.url_port}</span>
                 <ExternalLink className="h-3.5 w-3.5" />
               </Button>
             )}
             <button
               type="button"
               onClick={onClose}
-              className="h-8 w-8 rounded-lg border border-[#24324a] bg-[#111827] hover:bg-[#1e293b] flex items-center justify-center text-slate-400 hover:text-slate-200 cursor-pointer"
+              aria-label="Close"
+              className="hidden md:flex h-8 w-8 rounded-lg border border-[#24324a] bg-[#111827] hover:bg-[#1e293b] items-center justify-center text-slate-400 hover:text-slate-200 cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -133,9 +154,34 @@ export function ManageAppModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 flex min-h-0 overflow-hidden">
-          {/* Left Services Sidebar */}
-          <aside className="w-44 shrink-0 border-r border-[#1e293b] p-3 flex flex-col gap-1.5 overflow-y-auto">
+        <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
+          {/* Mobile Container Selector Chips */}
+          {services.length > 0 && (
+            <div className="md:hidden shrink-0 px-4 pt-3 flex items-center gap-2 overflow-x-auto">
+              {services.map((svc, idx) => (
+                <button
+                  key={svc.name}
+                  type="button"
+                  onClick={() => setSelectedIdx(idx)}
+                  className={`h-11 px-3.5 shrink-0 rounded-full text-xs font-medium inline-flex items-center gap-2 border transition-colors cursor-pointer ${
+                    idx === selectedIdx
+                      ? 'border-[#2563eb] bg-[#2563eb] text-white font-semibold'
+                      : 'border-[#24324a] bg-[#151e32] text-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full shrink-0 ${
+                      svc.running ? 'bg-emerald-300' : 'bg-red-400'
+                    }`}
+                  />
+                  <span>{svc.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Desktop Left Services Sidebar */}
+          <aside className="hidden md:flex w-44 shrink-0 border-r border-[#1e293b] p-3 flex-col gap-1.5 overflow-y-auto">
             {services.map((svc, idx) => (
               <button
                 key={svc.name}
@@ -158,8 +204,33 @@ export function ManageAppModal({
           </aside>
 
           {/* Right Panel */}
-          <div className="flex-1 flex flex-col min-w-0">
-            <div className="px-6 pt-4 pb-3 flex items-center gap-2">
+          <div className="flex-1 flex flex-col min-w-0 min-h-0">
+            {/* Mobile Segmented Tabs */}
+            <div className="md:hidden px-4 pt-3 pb-2 shrink-0">
+              <div className="h-11 rounded-xl border border-[#24324a] bg-[#111827] p-1 grid grid-cols-3 gap-1">
+                {([
+                  { id: 'config', label: 'Env & Ports' },
+                  { id: 'logs', label: 'Logs' },
+                  { id: 'shell', label: 'Shell' },
+                ] as const).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTab(t.id)}
+                    className={`rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      tab === t.id
+                        ? 'bg-[#1e293b] text-slate-50'
+                        : 'text-slate-400'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Desktop Pill Tabs */}
+            <div className="hidden md:flex px-6 pt-4 pb-3 items-center gap-2">
               {(['config', 'logs', 'shell'] as const).map((t) => (
                 <button
                   key={t}
@@ -176,7 +247,7 @@ export function ManageAppModal({
               ))}
             </div>
 
-            <div className="flex-1 overflow-y-auto px-6 pb-5">
+            <div className="flex-1 overflow-y-auto px-4 md:px-6 pb-5">
               {loading && (
                 <p className="text-xs text-slate-400 py-8">Loading configuration...</p>
               )}
@@ -207,8 +278,21 @@ export function ManageAppModal({
               )}
             </div>
 
-            {/* Footer */}
-            <div className="px-6 py-3.5 border-t border-[#1e293b] flex items-center justify-between">
+            {/* Mobile Sticky Footer */}
+            {data?.editable && tab === 'config' && (
+              <div className="md:hidden px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-[#24324a] bg-[#0f172a] shrink-0">
+                <Button
+                  disabled={saving}
+                  onClick={handleSave}
+                  className="w-full h-12 rounded-xl text-sm font-semibold"
+                >
+                  {saving ? 'Saving...' : 'Save & Restart Container'}
+                </Button>
+              </div>
+            )}
+
+            {/* Desktop Footer */}
+            <div className="hidden md:flex px-6 py-3.5 border-t border-[#1e293b] items-center justify-between">
               <span className="text-[11px] text-slate-500 font-mono">
                 {data?.compose_path ?? ''}
               </span>
