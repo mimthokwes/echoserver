@@ -38,7 +38,7 @@ export function DashboardPage({
     has_wallpaper: false,
     wallpaper_opacity: 72,
     automount_usb: true,
-    version: '0.1.0',
+    version: '0.1.1',
   })
   const [wallpaperRev, setWallpaperRev] = useState(0)
   const [search, setSearch] = useState('')
