@@ -31,10 +31,11 @@ export function AppsGrid({
         <button
           type="button"
           title="Add App"
+          aria-label="Add App"
           onClick={onOpenAddApp}
-          className="h-8 w-8 rounded-lg hover:bg-[#1e293b]/80 flex items-center justify-center text-slate-200 transition-colors cursor-pointer"
+          className="h-11 w-11 md:h-8 md:w-8 rounded-xl md:rounded-lg bg-[#2563eb] md:bg-transparent hover:bg-[#1d4ed8] md:hover:bg-[#1e293b]/80 flex items-center justify-center text-white md:text-slate-200 transition-colors cursor-pointer"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-5 w-5 md:h-4 md:w-4" />
         </button>
       </div>
 
