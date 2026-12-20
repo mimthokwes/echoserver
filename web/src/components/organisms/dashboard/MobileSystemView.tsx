@@ -21,6 +21,24 @@ export function MobileSystemView({
   onRefresh,
 }: MobileSystemViewProps) {
   const [now, setNow] = useState(() => new Date())
+  const [ramHistory, setRamHistory] = useState<number[]>(() => {
+    const base = Math.round(sys?.ram_percent ?? 0)
+    return [
+      Math.max(12, base - 16),
+      Math.max(14, base - 10),
+      Math.max(14, base - 12),
+      Math.max(16, base - 6),
+      Math.max(16, base - 8),
+      Math.max(18, base - 3),
+      Math.max(10, base),
+    ]
+  })
+
+  useEffect(() => {
+    if (sys?.ram_percent === undefined) return
+    const next = Math.round(sys.ram_percent)
+    setRamHistory((prev) => [...prev.slice(1), next])
+  }, [sys?.ram_percent])
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 15_000)
@@ -127,11 +145,25 @@ export function MobileSystemView({
               {ramUsedGb}/{ramTotalGb} GB
             </span>
           </div>
-          <div className="h-2 w-full rounded-full bg-[#090d16] overflow-hidden">
-            <div
-              className="h-full rounded-full bg-[#3b82f6] transition-all duration-500"
-              style={{ width: `${Math.min(100, ramPercent)}%` }}
-            />
+          <div className="flex items-end gap-1.5 h-7">
+            {ramHistory.map((pct, i) => {
+              const barHeight = Math.max(8, Math.min(28, Math.round((pct / 100) * 28)))
+              const colorClass =
+                i < 2
+                  ? 'bg-[#1e3a8a]'
+                  : i < 4
+                    ? 'bg-[#1d4ed8]'
+                    : i < 6
+                      ? 'bg-[#2563eb]'
+                      : 'bg-[#60a5fa]'
+              return (
+                <span
+                  key={i}
+                  style={{ height: `${barHeight}px` }}
+                  className={`w-2 rounded-[3px] transition-all duration-300 ${colorClass}`}
+                />
+              )
+            })}
           </div>
         </div>
 
