@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dockra-shell-v1'
+const CACHE_NAME = 'echoserver-shell-v1'
 const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/logo.svg']
 
 self.addEventListener('install', (event) => {

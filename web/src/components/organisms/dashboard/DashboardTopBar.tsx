@@ -1,8 +1,8 @@
 import { AccountMenu } from '../../AccountMenu'
-import { DockraLogo } from '../../DockraLogo'
+import { EchoServerLogo } from '../../EchoServerLogo'
 import {
   SystemSettingsMenu,
-  type DockraSettings,
+  type EchoServerSettings,
 } from '../../SystemSettingsMenu'
 import type { UpdateCheckResult } from '../../UpdateModal'
 
@@ -10,8 +10,8 @@ interface DashboardTopBarProps {
   hostname: string
   ip: string
   username: string
-  settings: DockraSettings
-  onSettingsChange: (next: DockraSettings) => void
+  settings: EchoServerSettings
+  onSettingsChange: (next: EchoServerSettings) => void
   onWallpaperUpdated: () => void
   onUsernameUpdated: (nextUsername: string) => void
   onLogout: () => void
@@ -52,9 +52,9 @@ export function DashboardTopBar({
         data-surface="interactive"
         className="flex items-center gap-2.5 shrink-0 order-first md:order-last"
       >
-        <DockraLogo size={32} />
+        <EchoServerLogo size={32} />
         <div className="leading-tight">
-          <div className="text-sm font-semibold text-slate-50">Dockra</div>
+          <div className="text-sm font-semibold text-slate-50">EchoServer</div>
           <div className="hidden md:block text-[11px] text-slate-400 font-mono">
             {hostname} · {ip}
           </div>

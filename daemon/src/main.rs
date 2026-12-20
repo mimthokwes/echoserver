@@ -80,7 +80,7 @@ async fn main() {
     tracing_subscriber::registry()
         .with(
             EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "dockrad=info".into()),
+                .unwrap_or_else(|_| "echoserverd=info".into()),
         )
         .with(
             tracing_subscriber::fmt::layer()
@@ -111,7 +111,7 @@ async fn main() {
         .expect("invalid host/port");
 
     tracing::info!(
-        "Starting Dockra v{} ({}) on http://{}",
+        "Starting EchoServer v{} ({}) on http://{}",
         env!("CARGO_PKG_VERSION"),
         std::env::consts::ARCH,
         addr

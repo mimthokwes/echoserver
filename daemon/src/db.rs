@@ -15,7 +15,7 @@ pub struct Db {
 impl Db {
     pub fn open(state_dir: &Path) -> Result<Self, String> {
         fs::create_dir_all(state_dir).map_err(|e| format!("failed to create state dir: {e}"))?;
-        let db_path = state_dir.join("dockra.db");
+        let db_path = state_dir.join("echoserver.db");
         let conn = Connection::open(&db_path).map_err(|e| format!("failed to open sqlite: {e}"))?;
 
         conn.execute_batch(

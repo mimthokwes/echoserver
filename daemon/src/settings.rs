@@ -233,8 +233,8 @@ pub async fn check_update_handler() -> impl IntoResponse {
             "-H",
             "Accept: application/vnd.github+json",
             "-H",
-            "User-Agent: dockrad",
-            "https://api.github.com/repos/mimthokwes/dockra/releases/latest",
+            "User-Agent: echoserverd",
+            "https://api.github.com/repos/mimthokwes/echoserver/releases/latest",
         ])
         .output()
         .await;
@@ -249,7 +249,7 @@ pub async fn check_update_handler() -> impl IntoResponse {
         let release_url = json
             .get("html_url")
             .and_then(|v| v.as_str())
-            .unwrap_or("https://github.com/mimthokwes/dockra/releases/latest");
+            .unwrap_or("https://github.com/mimthokwes/echoserver/releases/latest");
         let payload = serde_json::json!({
             "current_version": current,
             "latest_version": latest,
@@ -277,8 +277,8 @@ pub async fn check_update_handler() -> impl IntoResponse {
 
 pub async fn apply_update_handler() -> Response {
     let bin_name = match std::env::consts::ARCH {
-        "aarch64" => "dockrad-linux-arm64",
-        "x86_64" => "dockrad-linux-amd64",
+        "aarch64" => "echoserverd-linux-arm64",
+        "x86_64" => "echoserverd-linux-amd64",
         other => {
             return (
                 StatusCode::BAD_REQUEST,
@@ -299,9 +299,9 @@ pub async fn apply_update_handler() -> Response {
         }
     };
 
-    let tmp_path = std::path::PathBuf::from("/tmp/dockrad.new");
+    let tmp_path = std::path::PathBuf::from("/tmp/echoserverd.new");
     let download_url =
-        format!("https://github.com/mimthokwes/dockra/releases/latest/download/{bin_name}");
+        format!("https://github.com/mimthokwes/echoserver/releases/latest/download/{bin_name}");
 
     let dl = Command::new("curl")
         .args([
@@ -309,7 +309,7 @@ pub async fn apply_update_handler() -> Response {
             "--max-time",
             "120",
             "-o",
-            tmp_path.to_str().unwrap_or("/tmp/dockrad.new"),
+            tmp_path.to_str().unwrap_or("/tmp/echoserverd.new"),
             &download_url,
         ])
         .output()
@@ -335,15 +335,15 @@ pub async fn apply_update_handler() -> Response {
     }
 
     let _ = Command::new("chmod")
-        .args(["755", tmp_path.to_str().unwrap_or("/tmp/dockrad.new")])
+        .args(["755", tmp_path.to_str().unwrap_or("/tmp/echoserverd.new")])
         .status()
         .await;
 
     let mv = Command::new("mv")
         .args([
             "-f",
-            tmp_path.to_str().unwrap_or("/tmp/dockrad.new"),
-            exe_path.to_str().unwrap_or("/usr/local/bin/dockrad"),
+            tmp_path.to_str().unwrap_or("/tmp/echoserverd.new"),
+            exe_path.to_str().unwrap_or("/usr/local/bin/echoserverd"),
         ])
         .output()
         .await;
@@ -370,7 +370,7 @@ pub async fn apply_update_handler() -> Response {
     tokio::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(600)).await;
         let _ = Command::new("systemctl")
-            .args(["restart", "dockrad.service"])
+            .args(["restart", "echoserverd.service"])
             .status()
             .await;
     });

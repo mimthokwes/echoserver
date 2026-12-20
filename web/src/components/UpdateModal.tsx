@@ -28,7 +28,7 @@ export function UpdateModal({ info, onClose }: UpdateModalProps) {
     setStatusText('Downloading latest binary from GitHub...')
     try {
       await apiFetch('/api/system/apply-update', { method: 'POST' })
-      setStatusText('Restarting Dockra service...')
+      setStatusText('Restarting EchoServer service...')
 
       const startedAt = Date.now()
       const poll = window.setInterval(async () => {
@@ -68,7 +68,7 @@ export function UpdateModal({ info, onClose }: UpdateModalProps) {
                 Update Available
               </h3>
               <p className="text-xs text-slate-400">
-                A new Dockra release is ready
+                A new EchoServer release is ready
               </p>
             </div>
           </div>

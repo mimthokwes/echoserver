@@ -1,7 +1,7 @@
 {
-  "name": "Dockra",
-  "short_name": "Dockra",
-  "description": "Docker & App Server Hub",
+  "name": "EchoServer",
+  "short_name": "EchoServer",
+  "description": "Self-Hosted Server & Docker Hub",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

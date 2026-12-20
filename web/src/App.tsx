@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiFetch, type AuthStatus } from './api/client'
-import { DockraLogo } from './components/DockraLogo'
+import { EchoServerLogo } from './components/EchoServerLogo'
 import { Button } from './components/ui'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
@@ -33,7 +33,7 @@ export default function App() {
   if (loading) {
     return (
       <div className="min-h-screen bg-[#090d16] flex items-center justify-center">
-        <DockraLogo size={42} className="animate-pulse" />
+        <EchoServerLogo size={42} className="animate-pulse" />
       </div>
     )
   }
@@ -43,7 +43,7 @@ export default function App() {
       <div className="min-h-screen bg-[#090d16] text-slate-300 flex items-center justify-center p-6">
         <div className="rounded-2xl border border-[#24324a] bg-[#111827] px-6 py-5 text-center">
           <p className="text-sm font-medium text-red-400">
-            Unable to connect to dockrad daemon
+            Unable to connect to EchoServer daemon
           </p>
           <Button variant="secondary" size="sm" className="mt-3" onClick={refreshAuth}>
             Retry

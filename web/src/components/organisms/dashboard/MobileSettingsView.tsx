@@ -13,14 +13,14 @@ import {
   Search,
 } from 'lucide-react'
 import { apiFetch, ApiError } from '../../../api/client'
-import type { DockraSettings } from '../../SystemSettingsMenu'
+import type { EchoServerSettings } from '../../SystemSettingsMenu'
 import type { UpdateCheckResult } from '../../UpdateModal'
 import { ToggleSwitch } from '../../ui'
 
 interface MobileSettingsViewProps {
   username: string
-  settings: DockraSettings
-  onSettingsChange: (next: DockraSettings) => void
+  settings: EchoServerSettings
+  onSettingsChange: (next: EchoServerSettings) => void
   onOpenWallpaper: () => void
   onUsernameUpdated: (nextUsername: string) => void
   onLogout: () => void
@@ -61,9 +61,9 @@ export function MobileSettingsView({
     return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall)
   }, [])
 
-  async function patchSettings(patch: Partial<DockraSettings>) {
+  async function patchSettings(patch: Partial<EchoServerSettings>) {
     try {
-      const updated = await apiFetch<DockraSettings>('/api/settings', {
+      const updated = await apiFetch<EchoServerSettings>('/api/settings', {
         method: 'PATCH',
         body: JSON.stringify(patch),
       })
@@ -299,7 +299,7 @@ export function MobileSettingsView({
         <div className="min-h-[48px] px-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 text-sm text-slate-100">
             <Info className="h-4 w-4 text-slate-400" aria-hidden="true" />
-            <span>Dockra Version</span>
+            <span>EchoServer Version</span>
           </div>
           <span className="font-mono text-xs text-slate-400">
             v{settings.version}
@@ -336,7 +336,7 @@ export function MobileSettingsView({
           >
             <div className="flex items-center gap-3 text-sm font-semibold text-blue-400">
               <Download className="h-4 w-4" aria-hidden="true" />
-              <span>Install Dockra App</span>
+              <span>Install EchoServer App</span>
             </div>
             <ChevronRight className="h-4 w-4 text-slate-400" />
           </button>

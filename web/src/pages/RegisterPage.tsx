@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { apiFetch, ApiError } from '../api/client'
-import { DockraLogo } from '../components/DockraLogo'
+import { EchoServerLogo } from '../components/EchoServerLogo'
 import { Button, Input } from '../components/ui'
 
 interface RegisterPageProps {
@@ -39,7 +39,7 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
     <div className="min-h-screen bg-[#090d16] flex items-center justify-center p-4">
       <div className="w-full max-w-sm rounded-2xl border border-[#24324a] bg-[#111827] p-5 md:p-7 shadow-2xl">
         <div className="flex flex-col items-center text-center mb-6">
-          <DockraLogo size={48} className="mb-3.5" />
+          <EchoServerLogo size={48} className="mb-3.5" />
           <h1 className="text-lg font-semibold text-slate-50">
             <span className="md:hidden">Create Account</span>
             <span className="hidden md:inline">Create Admin Account</span>

@@ -6,7 +6,7 @@ import { Popover, ToggleSwitch } from './ui'
 
 import type { UpdateCheckResult } from './UpdateModal'
 
-export interface DockraSettings {
+export interface EchoServerSettings {
   show_search_bar: boolean
   webui_port: number
   has_wallpaper: boolean
@@ -15,9 +15,11 @@ export interface DockraSettings {
   version: string
 }
 
+export type DockraSettings = EchoServerSettings
+
 interface SystemSettingsMenuProps {
-  settings: DockraSettings
-  onSettingsChange: (next: DockraSettings) => void
+  settings: EchoServerSettings
+  onSettingsChange: (next: EchoServerSettings) => void
   onWallpaperUpdated: () => void
   onUpdateAvailable?: (info: UpdateCheckResult) => void
 }
@@ -37,9 +39,9 @@ export function SystemSettingsMenu({
   const [updateMsg, setUpdateMsg] = useState('Up to date')
   const [error, setError] = useState<string | null>(null)
 
-  async function patchSettings(patch: Partial<DockraSettings>) {
+  async function patchSettings(patch: Partial<EchoServerSettings>) {
     try {
-      const updated = await apiFetch<DockraSettings>('/api/settings', {
+      const updated = await apiFetch<EchoServerSettings>('/api/settings', {
         method: 'PATCH',
         body: JSON.stringify(patch),
       })
@@ -102,7 +104,7 @@ export function SystemSettingsMenu({
           <div className="px-5 pt-4 pb-3 flex items-center justify-between">
             <span className="text-sm font-semibold text-slate-100">Settings</span>
             <span className="text-[11px] text-slate-500 font-mono">
-              Dockra v{settings.version}
+              EchoServer v{settings.version}
             </span>
           </div>
 

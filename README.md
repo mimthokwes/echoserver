@@ -1,6 +1,6 @@
 <div align="center">
-  <img src="web/public/logo.svg" alt="Dockra Logo" width="84" height="84" />
-  <h1>Dockra</h1>
+  <img src="web/public/logo.svg" alt="EchoServer Logo" width="84" height="84" />
+  <h1>EchoServer</h1>
   <p><strong>Lightweight Self-Hosted Home Server &amp; Docker Dashboard</strong></p>
   <p>Built with <strong>Rust</strong> (single static binary) + <strong>React &amp; Tailwind CSS</strong> — crafted for ARM64 STB (Armbian) and x86_64 servers.</p>
 </div>
@@ -9,7 +9,7 @@
 
 ## Features
 
-- **Single Static Binary (`dockrad`)**: Frontend static assets are embedded directly into the Rust binary via `rust-embed` — zero Node.js runtime or reverse proxy required on the server.
+- **Single Static Binary (`echoserverd`)**: Frontend static assets are embedded directly into the Rust binary via `rust-embed` — zero Node.js runtime or reverse proxy required on the server.
 - **ARM64 STB &amp; x86_64 Ready**: Cross-compiled to `aarch64-unknown-linux-musl` and `x86_64-unknown-linux-musl` with bundled SQLite (`rusqlite`) and zero external shared library dependencies.
 - **Docker &amp; Compose Management**: Deploy stacks via Quick Form or raw `docker-compose.yml`, start/stop/restart/update/uninstall apps, stream container logs, and open interactive container shells.
 - **System Telemetry**: Live WebSocket stream for CPU %, SoC thermal sensor (`/sys/class/thermal`), RAM, Network I/O, Root Storage health, and host power controls.
@@ -23,7 +23,7 @@
 Run on your server (requires `root` and Docker installed):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/mimthokwes/dockra/main/scripts/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/mimthokwes/echoserver/main/scripts/install.sh | sudo bash
 ```
 
 Once installed, open **`http://<SERVER-IP>:7000`** in your browser to create your admin account.
@@ -31,7 +31,7 @@ Once installed, open **`http://<SERVER-IP>:7000`** in your browser to create you
 ### Manual Run
 
 ```bash
-dockrad --port 7000 --data-dir /DATA
+echoserverd --port 7000 --data-dir /DATA
 ```
 
 ---
@@ -42,7 +42,7 @@ Requirements: **Rust** (with `cargo`), **Node.js 20+**, and **Docker**.
 
 ```bash
 # Terminal 1: Start Rust daemon on :7000
-cargo run -p dockrad -- --data-dir ./data
+cargo run -p echoserverd -- --data-dir ./data
 
 # Terminal 2: Start Vite frontend dev server on :5000 (proxies /api and /ws to :7000)
 npm --prefix web run dev

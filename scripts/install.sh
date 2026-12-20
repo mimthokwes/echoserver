@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="${DOCKRA_REPO:-mimthokwes/dockra}"
+REPO="${ECHOSERVER_REPO:-mimthokwes/echoserver}"
 INSTALL_DIR="/usr/local/bin"
-DATA_DIR="${DOCKRA_DATA_DIR:-/DATA}"
-PORT="${DOCKRA_PORT:-7000}"
+DATA_DIR="${ECHOSERVER_DATA_DIR:-/DATA}"
+PORT="${ECHOSERVER_PORT:-7000}"
 
 ARCH="$(uname -m)"
 case "$ARCH" in
-  x86_64|amd64) BIN_NAME="dockrad-linux-amd64" ;;
-  aarch64|arm64) BIN_NAME="dockrad-linux-arm64" ;;
+  x86_64|amd64) BIN_NAME="echoserverd-linux-amd64" ;;
+  aarch64|arm64) BIN_NAME="echoserverd-linux-arm64" ;;
   *)
     echo "Unsupported architecture: $ARCH"
     exit 1
@@ -21,22 +21,22 @@ if [[ $EUID -ne 0 ]]; then
   exit 1
 fi
 
-echo "Installing Dockra ($BIN_NAME)..."
-mkdir -p "$DATA_DIR/Stacks" "$DATA_DIR/.dockra"
+echo "Installing EchoServer ($BIN_NAME)..."
+mkdir -p "$DATA_DIR/Stacks" "$DATA_DIR/.echoserver"
 
 DOWNLOAD_URL="https://github.com/${REPO}/releases/latest/download/${BIN_NAME}"
-curl -fsSL "$DOWNLOAD_URL" -o "${INSTALL_DIR}/dockrad"
-chmod +x "${INSTALL_DIR}/dockrad"
+curl -fsSL "$DOWNLOAD_URL" -o "${INSTALL_DIR}/echoserverd"
+chmod +x "${INSTALL_DIR}/echoserverd"
 
-cat >/etc/systemd/system/dockrad.service <<EOF
+cat >/etc/systemd/system/echoserverd.service <<EOF
 [Unit]
-Description=Dockra Home Server & Docker Daemon
+Description=EchoServer Home Server & Docker Daemon
 After=network-online.target docker.service
 Wants=network-online.target docker.service
 
 [Service]
 Type=simple
-ExecStart=${INSTALL_DIR}/dockrad --port ${PORT} --data-dir ${DATA_DIR}
+ExecStart=${INSTALL_DIR}/echoserverd --port ${PORT} --data-dir ${DATA_DIR}
 Restart=always
 RestartSec=3
 
@@ -45,6 +45,6 @@ WantedBy=multi-user.target
 EOF
 
 systemctl daemon-reload
-systemctl enable --now dockrad.service
+systemctl enable --now echoserverd.service
 
-echo "Dockra installed and running on port ${PORT}!"
+echo "EchoServer installed and running on port ${PORT}!"

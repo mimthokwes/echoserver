@@ -1,14 +1,14 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { Upload } from 'lucide-react'
 import { apiFetch, ApiError } from '../../../api/client'
-import type { DockraSettings } from '../../SystemSettingsMenu'
+import type { EchoServerSettings } from '../../SystemSettingsMenu'
 import { Button, Modal } from '../../ui'
 
 interface WallpaperModalProps {
   open: boolean
-  settings: DockraSettings
+  settings: EchoServerSettings
   onClose: () => void
-  onSettingsChange: (next: DockraSettings) => void
+  onSettingsChange: (next: EchoServerSettings) => void
   onWallpaperUpdated: () => void
 }
 
@@ -23,10 +23,10 @@ export function WallpaperModal({
   const [error, setError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
-  async function patchSettings(patch: Partial<DockraSettings>) {
+  async function patchSettings(patch: Partial<EchoServerSettings>) {
     setError(null)
     try {
-      const updated = await apiFetch<DockraSettings>('/api/settings', {
+      const updated = await apiFetch<EchoServerSettings>('/api/settings', {
         method: 'PATCH',
         body: JSON.stringify(patch),
       })
@@ -44,7 +44,7 @@ export function WallpaperModal({
     try {
       const form = new FormData()
       form.append('file', file)
-      const updated = await apiFetch<DockraSettings>('/api/settings/wallpaper', {
+      const updated = await apiFetch<EchoServerSettings>('/api/settings/wallpaper', {
         method: 'POST',
         body: form,
       })
@@ -61,7 +61,7 @@ export function WallpaperModal({
   async function handleResetWallpaper() {
     setError(null)
     try {
-      const updated = await apiFetch<DockraSettings>('/api/settings/wallpaper', {
+      const updated = await apiFetch<EchoServerSettings>('/api/settings/wallpaper', {
         method: 'DELETE',
       })
       onSettingsChange(updated)

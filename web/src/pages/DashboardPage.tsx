@@ -5,7 +5,7 @@ import { AddAppModal } from '../components/AddAppModal'
 import { DockerLiveStatsModal } from '../components/DockerLiveStatsModal'
 import { FilesManagerModal } from '../components/FilesManagerModal'
 import { ManageAppModal } from '../components/ManageAppModal'
-import type { DockraSettings } from '../components/SystemSettingsMenu'
+import type { EchoServerSettings } from '../components/SystemSettingsMenu'
 import { UpdateModal, type UpdateCheckResult } from '../components/UpdateModal'
 import { SearchBar } from '../components/molecules/SearchBar'
 import { AppsGrid } from '../components/organisms/dashboard/AppsGrid'
@@ -39,7 +39,7 @@ export function DashboardPage({
 }: DashboardPageProps) {
   const sys = useSystemStream()
   const { appsData, refreshApps } = useApps()
-  const [settings, setSettings] = useState<DockraSettings>({
+  const [settings, setSettings] = useState<EchoServerSettings>({
     show_search_bar: true,
     webui_port: 7000,
     has_wallpaper: false,
@@ -61,14 +61,14 @@ export function DashboardPage({
   const searchRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    apiFetch<DockraSettings>('/api/settings')
+    apiFetch<EchoServerSettings>('/api/settings')
       .then(setSettings)
       .catch(() => {})
 
     const ONE_DAY_MS = 24 * 60 * 60 * 1000
-    const lastCheck = Number(localStorage.getItem('dockra_last_update_check') ?? '0')
+    const lastCheck = Number(localStorage.getItem('echoserver_last_update_check') ?? '0')
     if (Date.now() - lastCheck >= ONE_DAY_MS) {
-      localStorage.setItem('dockra_last_update_check', String(Date.now()))
+      localStorage.setItem('echoserver_last_update_check', String(Date.now()))
       apiFetch<UpdateCheckResult>('/api/system/check-update', { method: 'POST' })
         .then((res) => {
           if (!res.up_to_date) setUpdateInfo(res)
