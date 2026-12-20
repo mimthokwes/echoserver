@@ -88,7 +88,11 @@ export function MobileSystemView({
             percent={sys?.cpu_percent ?? 0}
             color="#3b82f6"
             label="CPU"
-            size={72}
+            sublabel={
+              sys?.temp_celsius != null
+                ? `${Math.round(sys.temp_celsius)}°C`
+                : '--°C'
+            }
           />
         </div>
 
