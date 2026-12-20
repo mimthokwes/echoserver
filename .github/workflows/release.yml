@@ -36,9 +36,9 @@ jobs:
       matrix:
         include:
           - target: x86_64-unknown-linux-musl
-            artifact: dockrad-linux-amd64
+            artifact: echoserverd-linux-amd64
           - target: aarch64-unknown-linux-musl
-            artifact: dockrad-linux-arm64
+            artifact: echoserverd-linux-arm64
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -53,12 +53,12 @@ jobs:
       - uses: mlugg/setup-zig@v2
       - uses: taiki-e/install-action@cargo-zigbuild
 
-      - name: Build dockrad (${{ matrix.target }})
-        run: cargo zigbuild --release --target ${{ matrix.target }} -p dockrad
+      - name: Build echoserverd (${{ matrix.target }})
+        run: cargo zigbuild --release --target ${{ matrix.target }} -p echoserverd
 
       - name: Package binary
         run: |
-          cp target/${{ matrix.target }}/release/dockrad ${{ matrix.artifact }}
+          cp target/${{ matrix.target }}/release/echoserverd ${{ matrix.artifact }}
           chmod +x ${{ matrix.artifact }}
 
       - uses: actions/upload-artifact@v4
