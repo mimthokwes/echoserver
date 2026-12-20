@@ -37,13 +37,14 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
 
   return (
     <div className="min-h-screen bg-[#090d16] flex items-center justify-center p-4">
-      <div className="w-full max-w-sm rounded-2xl border border-[#24324a] bg-[#111827] p-7 shadow-2xl">
+      <div className="w-full max-w-sm rounded-2xl border border-[#24324a] bg-[#111827] p-5 md:p-7 shadow-2xl">
         <div className="flex flex-col items-center text-center mb-6">
-          <DockraLogo size={42} className="mb-3.5" />
+          <DockraLogo size={48} className="mb-3.5" />
           <h1 className="text-lg font-semibold text-slate-50">
-            Create Admin Account
+            <span className="md:hidden">Create Account</span>
+            <span className="hidden md:inline">Create Admin Account</span>
           </h1>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="hidden md:block text-xs text-slate-400 mt-1">
             First-time setup · Single account only
           </p>
         </div>
@@ -56,6 +57,7 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
             autoComplete="username"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
+            className="h-12 md:h-9 rounded-xl md:rounded-lg"
             required
           />
           <Input
@@ -66,6 +68,7 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
             autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            className="h-12 md:h-9 rounded-xl md:rounded-lg"
             required
           />
           <Input
@@ -76,6 +79,7 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
             autoComplete="new-password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
+            className="h-12 md:h-9 rounded-xl md:rounded-lg"
             required
           />
 
@@ -85,7 +89,11 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
             </p>
           )}
 
-          <Button type="submit" disabled={submitting} className="w-full mt-1">
+          <Button
+            type="submit"
+            disabled={submitting}
+            className="w-full mt-1 h-12 md:h-9 rounded-xl md:rounded-lg"
+          >
             {submitting ? 'Creating Account...' : 'Create Account'}
           </Button>
         </form>
