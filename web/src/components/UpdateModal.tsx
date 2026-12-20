@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight, Download, RefreshCw, X } from 'lucide-react'
+import { ArrowRight, ArrowUp, RefreshCw, X } from 'lucide-react'
 import { apiFetch, ApiError } from '../api/client'
 import { Button, Modal } from './ui'
 
@@ -61,7 +61,7 @@ export function UpdateModal({ info, onClose }: UpdateModalProps) {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="h-9 w-9 rounded-xl bg-[#2563eb]/15 border border-[#2563eb]/30 flex items-center justify-center text-blue-400">
-              <Download className="h-4 w-4" />
+              <ArrowUp className="h-4 w-4" />
             </div>
             <div>
               <h3 className="text-base font-semibold text-slate-50">
@@ -119,10 +119,10 @@ export function UpdateModal({ info, onClose }: UpdateModalProps) {
 
         <div className="flex items-center justify-end gap-2 pt-1">
           <Button
-            variant="secondary"
+            variant="ghost"
             disabled={updating}
             onClick={onClose}
-            className="h-11 md:h-9 px-4 rounded-xl md:rounded-lg"
+            className="h-11 md:h-9 px-4 rounded-xl md:rounded-lg text-slate-400 hover:text-slate-200 hover:bg-transparent"
           >
             Later
           </Button>
