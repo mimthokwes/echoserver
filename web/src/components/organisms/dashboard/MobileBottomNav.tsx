@@ -17,7 +17,7 @@ export function MobileBottomNav({ activeTab, onSelectTab }: MobileBottomNavProps
   return (
     <nav
       aria-label="Mobile Navigation"
-      className="md:hidden fixed bottom-3 inset-x-4 z-30 max-w-md mx-auto rounded-2xl border border-[#24324a] bg-[#0f172a]/90 backdrop-blur-md p-1.5 shadow-2xl mb-[env(safe-area-inset-bottom)]"
+      className="md:hidden fixed bottom-3 inset-x-4 z-30 max-w-md mx-auto rounded-full border border-[#24324a] bg-[#0f172a]/92 backdrop-blur-md p-1.5 shadow-2xl mb-[env(safe-area-inset-bottom)]"
     >
       <div className="flex items-center justify-between gap-1.5">
         {NAV_ITEMS.map((item) => {
@@ -30,7 +30,7 @@ export function MobileBottomNav({ activeTab, onSelectTab }: MobileBottomNavProps
               onClick={() => onSelectTab(item.id)}
               aria-label={item.label}
               aria-current={active ? 'page' : undefined}
-              className={`flex-1 min-h-[52px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+              className={`flex-1 min-h-[50px] rounded-full flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
                 active
                   ? 'bg-[#2563eb]/15 text-[#60a5fa]'
                   : 'text-slate-400 hover:text-slate-200'
