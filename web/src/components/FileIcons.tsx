@@ -188,9 +188,10 @@ export function FileGlyph({ path, name, ext, size = 'md' }: FileGlyphProps) {
     if (isImg) {
       return (
         <img
-          src={`/api/files/preview?path=${encodeURIComponent(path)}`}
+          src={`/api/files/preview?path=${encodeURIComponent(path)}&thumb=1`}
           alt={name}
           loading="lazy"
+          decoding="async"
           onError={() => setImgFailed(true)}
           className="h-7 w-7 rounded-md object-cover border border-[#334155] shrink-0"
         />
@@ -210,9 +211,10 @@ export function FileGlyph({ path, name, ext, size = 'md' }: FileGlyphProps) {
     return (
       <div className="relative h-[68px] w-[76px] rounded-xl overflow-hidden border border-[#334155] bg-[#0b1120] shadow-md">
         <img
-          src={`/api/files/preview?path=${encodeURIComponent(path)}`}
+          src={`/api/files/preview?path=${encodeURIComponent(path)}&thumb=1`}
           alt={name}
           loading="lazy"
+          decoding="async"
           onError={() => setImgFailed(true)}
           className="h-full w-full object-cover"
         />

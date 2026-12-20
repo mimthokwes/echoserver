@@ -36,6 +36,7 @@ pub struct ListFilesResponse {
 #[derive(Deserialize)]
 pub struct PathQuery {
     pub path: Option<String>,
+    pub thumb: Option<String>,
 }
 
 #[derive(Deserialize)]

@@ -12,6 +12,7 @@ bollard = "0.18"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 clap = { version = "4", features = ["derive", "env"] }
 futures-util = "0.3"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 jsonwebtoken = "9"
 libc = "0.2"
 mime_guess = "2"
