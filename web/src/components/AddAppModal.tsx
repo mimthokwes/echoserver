@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { Plus, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { apiFetch, ApiError } from '../api/client'
+import type { EnvVar, PortMapping, VolumeMapping } from '../types/app'
+import { KeyValueEditor } from './molecules/KeyValueEditor'
+import { PortMappingEditor } from './molecules/PortMappingEditor'
 import { Button, Input, Modal } from './ui'
 
 interface AddAppModalProps {
@@ -21,9 +24,15 @@ export function AddAppModal({ open, onClose, onCreated }: AddAppModalProps) {
   const [mode, setMode] = useState<'form' | 'yaml'>('form')
   const [name, setName] = useState('')
   const [image, setImage] = useState('')
-  const [ports, setPorts] = useState([{ host: '', container: '', protocol: 'TCP' }])
-  const [volumes, setVolumes] = useState([{ host: '', container: '' }])
-  const [environment, setEnvironment] = useState([{ key: '', value: '' }])
+  const [ports, setPorts] = useState<PortMapping[]>([
+    { host: '', container: '', protocol: 'TCP' },
+  ])
+  const [volumes, setVolumes] = useState<VolumeMapping[]>([
+    { host: '', container: '' },
+  ])
+  const [environment, setEnvironment] = useState<EnvVar[]>([
+    { key: '', value: '' },
+  ])
   const [yaml, setYaml] = useState(SAMPLE_YAML)
   const [deploying, setDeploying] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -117,186 +126,29 @@ export function AddAppModal({ open, onClose, onCreated }: AddAppModalProps) {
                 required
               />
 
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-medium text-slate-400">Ports</span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={() =>
-                      setPorts((p) => [...p, { host: '', container: '', protocol: 'TCP' }])
-                    }
-                  >
-                    <Plus className="h-3 w-3" /> Add
-                  </Button>
-                </div>
-                <div className="flex flex-col gap-2">
-                  {ports.map((p, i) => (
-                    <div key={i} className="grid grid-cols-[1fr_1fr_84px_24px] gap-2">
-                      <input
-                        placeholder="Host (8080)"
-                        value={p.host}
-                        onChange={(e) =>
-                          setPorts((prev) =>
-                            prev.map((it, idx) =>
-                              idx === i ? { ...it, host: e.target.value } : it,
-                            ),
-                          )
-                        }
-                        className="h-8 rounded-lg border border-[#24324a] bg-[#0b1120] px-2.5 text-xs text-slate-100 font-mono focus:border-[#2563eb] focus:outline-none"
-                      />
-                      <input
-                        placeholder="Container (80)"
-                        value={p.container}
-                        onChange={(e) =>
-                          setPorts((prev) =>
-                            prev.map((it, idx) =>
-                              idx === i ? { ...it, container: e.target.value } : it,
-                            ),
-                          )
-                        }
-                        className="h-8 rounded-lg border border-[#24324a] bg-[#0b1120] px-2.5 text-xs text-slate-100 font-mono focus:border-[#2563eb] focus:outline-none"
-                      />
-                      <select
-                        value={p.protocol}
-                        onChange={(e) =>
-                          setPorts((prev) =>
-                            prev.map((it, idx) =>
-                              idx === i ? { ...it, protocol: e.target.value } : it,
-                            ),
-                          )
-                        }
-                        className="h-8 rounded-lg border border-[#24324a] bg-[#0b1120] px-2 text-xs text-slate-200"
-                      >
-                        <option value="TCP">TCP</option>
-                        <option value="UDP">UDP</option>
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPorts((prev) => prev.filter((_, idx) => idx !== i))
-                        }
-                        className="text-slate-500 hover:text-red-400 cursor-pointer"
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <PortMappingEditor ports={ports} onChange={setPorts} />
 
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-medium text-slate-400">Volumes</span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={() =>
-                      setVolumes((v) => [...v, { host: '', container: '' }])
-                    }
-                  >
-                    <Plus className="h-3 w-3" /> Add
-                  </Button>
-                </div>
-                <div className="flex flex-col gap-2">
-                  {volumes.map((v, i) => (
-                    <div key={i} className="grid grid-cols-[1fr_1fr_24px] gap-2">
-                      <input
-                        placeholder="Host path"
-                        value={v.host}
-                        onChange={(e) =>
-                          setVolumes((prev) =>
-                            prev.map((it, idx) =>
-                              idx === i ? { ...it, host: e.target.value } : it,
-                            ),
-                          )
-                        }
-                        className="h-8 rounded-lg border border-[#24324a] bg-[#0b1120] px-2.5 text-xs text-slate-100 font-mono focus:border-[#2563eb] focus:outline-none"
-                      />
-                      <input
-                        placeholder="Container path"
-                        value={v.container}
-                        onChange={(e) =>
-                          setVolumes((prev) =>
-                            prev.map((it, idx) =>
-                              idx === i ? { ...it, container: e.target.value } : it,
-                            ),
-                          )
-                        }
-                        className="h-8 rounded-lg border border-[#24324a] bg-[#0b1120] px-2.5 text-xs text-slate-100 font-mono focus:border-[#2563eb] focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setVolumes((prev) => prev.filter((_, idx) => idx !== i))
-                        }
-                        className="text-slate-500 hover:text-red-400 cursor-pointer"
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <KeyValueEditor
+                title="Volumes"
+                leftPlaceholder="Host path"
+                rightPlaceholder="Container path"
+                items={volumes.map((v) => ({ left: v.host, right: v.container }))}
+                onChange={(next) =>
+                  setVolumes(next.map((it) => ({ host: it.left, container: it.right })))
+                }
+              />
 
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-medium text-slate-400">
-                    Environment Variables
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={() =>
-                      setEnvironment((ev) => [...ev, { key: '', value: '' }])
-                    }
-                  >
-                    <Plus className="h-3 w-3" /> Add
-                  </Button>
-                </div>
-                <div className="flex flex-col gap-2">
-                  {environment.map((ev, i) => (
-                    <div key={i} className="grid grid-cols-[1fr_1fr_24px] gap-2">
-                      <input
-                        placeholder="KEY"
-                        value={ev.key}
-                        onChange={(e) =>
-                          setEnvironment((prev) =>
-                            prev.map((it, idx) =>
-                              idx === i ? { ...it, key: e.target.value } : it,
-                            ),
-                          )
-                        }
-                        className="h-8 rounded-lg border border-[#24324a] bg-[#0b1120] px-2.5 text-xs text-slate-100 font-mono focus:border-[#2563eb] focus:outline-none"
-                      />
-                      <input
-                        placeholder="Value"
-                        value={ev.value}
-                        onChange={(e) =>
-                          setEnvironment((prev) =>
-                            prev.map((it, idx) =>
-                              idx === i ? { ...it, value: e.target.value } : it,
-                            ),
-                          )
-                        }
-                        className="h-8 rounded-lg border border-[#24324a] bg-[#0b1120] px-2.5 text-xs text-slate-100 font-mono focus:border-[#2563eb] focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setEnvironment((prev) => prev.filter((_, idx) => idx !== i))
-                        }
-                        className="text-slate-500 hover:text-red-400 cursor-pointer"
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <KeyValueEditor
+                title="Environment Variables"
+                leftPlaceholder="KEY"
+                rightPlaceholder="Value"
+                items={environment.map((ev) => ({ left: ev.key, right: ev.value }))}
+                onChange={(next) =>
+                  setEnvironment(
+                    next.map((it) => ({ key: it.left, value: it.right })),
+                  )
+                }
+              />
             </>
           ) : (
             <div className="flex flex-col gap-1.5">

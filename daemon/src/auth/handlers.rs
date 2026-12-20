@@ -1,78 +1,26 @@
 use std::net::UdpSocket;
 
-use argon2::{
-    Argon2,
-    password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString, rand_core::OsRng},
-};
 use axum::{
     Json,
-    extract::{Request, State},
+    extract::State,
     http::StatusCode,
-    middleware::Next,
     response::{IntoResponse, Response},
 };
-use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
-use jsonwebtoken::{DecodingKey, EncodingKey, Header, Validation, decode, encode};
-use serde::{Deserialize, Serialize};
+use axum_extra::extract::cookie::{Cookie, CookieJar};
 use time::Duration;
 
 use crate::AppState;
 
-const SESSION_COOKIE: &str = "dockra_session";
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct Claims {
-    pub sub: String,
-    pub exp: usize,
-}
-
-#[derive(Debug, Clone)]
-pub struct AuthUser {
-    pub username: String,
-}
-
-#[derive(Serialize)]
-pub struct AuthStatusResponse {
-    pub initialized: bool,
-    pub authenticated: bool,
-    pub username: Option<String>,
-    pub hostname: String,
-    pub ip: String,
-}
-
-#[derive(Deserialize)]
-pub struct RegisterRequest {
-    pub username: String,
-    pub password: String,
-    pub confirm_password: String,
-}
-
-#[derive(Deserialize)]
-pub struct LoginRequest {
-    pub username: String,
-    pub password: String,
-}
-
-#[derive(Deserialize)]
-pub struct UpdateAccountRequest {
-    pub username: Option<String>,
-    pub current_password: Option<String>,
-    pub new_password: Option<String>,
-}
-
-#[derive(Serialize)]
-pub struct AuthUserResponse {
-    pub username: String,
-}
-
-#[derive(Serialize)]
-struct ErrorBody {
-    error: String,
-}
-
-fn err_resp(status: StatusCode, msg: impl Into<String>) -> Response {
-    (status, Json(ErrorBody { error: msg.into() })).into_response()
-}
+use super::{
+    crypto::{
+        SESSION_COOKIE, build_session_cookie, hash_password, issue_token, verify_password,
+        verify_token,
+    },
+    models::{
+        AuthStatusResponse, AuthUserResponse, LoginRequest, RegisterRequest, UpdateAccountRequest,
+        err_resp,
+    },
+};
 
 pub fn get_host_identity() -> (String, String) {
     let hostname = std::fs::read_to_string("/etc/hostname")
@@ -90,56 +38,6 @@ pub fn get_host_identity() -> (String, String) {
         .unwrap_or_else(|_| "127.0.0.1".to_string());
 
     (hostname, ip)
-}
-
-fn hash_password(password: &str) -> Result<String, String> {
-    let salt = SaltString::generate(&mut OsRng);
-    Argon2::default()
-        .hash_password(password.as_bytes(), &salt)
-        .map(|h| h.to_string())
-        .map_err(|e| format!("password hash failed: {e}"))
-}
-
-fn verify_password(password: &str, hash: &str) -> bool {
-    let Ok(parsed) = PasswordHash::new(hash) else {
-        return false;
-    };
-    Argon2::default()
-        .verify_password(password.as_bytes(), &parsed)
-        .is_ok()
-}
-
-fn issue_token(username: &str, secret: &str) -> Result<String, String> {
-    let exp = (time::OffsetDateTime::now_utc() + Duration::days(7)).unix_timestamp() as usize;
-    let claims = Claims {
-        sub: username.to_string(),
-        exp,
-    };
-    encode(
-        &Header::default(),
-        &claims,
-        &EncodingKey::from_secret(secret.as_bytes()),
-    )
-    .map_err(|e| format!("token encode failed: {e}"))
-}
-
-fn verify_token(token: &str, secret: &str) -> Option<Claims> {
-    decode::<Claims>(
-        token,
-        &DecodingKey::from_secret(secret.as_bytes()),
-        &Validation::default(),
-    )
-    .ok()
-    .map(|data| data.claims)
-}
-
-fn build_session_cookie(token: String) -> Cookie<'static> {
-    Cookie::build((SESSION_COOKIE, token))
-        .path("/")
-        .http_only(true)
-        .same_site(SameSite::Lax)
-        .max_age(Duration::days(7))
-        .build()
 }
 
 pub async fn status_handler(State(state): State<AppState>, jar: CookieJar) -> impl IntoResponse {
@@ -314,35 +212,4 @@ pub async fn update_account_handler(
         }),
     )
         .into_response()
-}
-
-pub async fn require_auth(
-    State(state): State<AppState>,
-    jar: CookieJar,
-    mut req: Request,
-    next: Next,
-) -> Response {
-    let token = jar
-        .get(SESSION_COOKIE)
-        .map(|c| c.value().to_string())
-        .or_else(|| {
-            req.headers()
-                .get(axum::http::header::AUTHORIZATION)
-                .and_then(|v| v.to_str().ok())
-                .and_then(|s| s.strip_prefix("Bearer "))
-                .map(str::to_string)
-        });
-
-    let Some(token) = token else {
-        return err_resp(StatusCode::UNAUTHORIZED, "Authentication required");
-    };
-
-    let Some(claims) = verify_token(&token, &state.jwt_secret) else {
-        return err_resp(StatusCode::UNAUTHORIZED, "Invalid or expired session");
-    };
-
-    req.extensions_mut().insert(AuthUser {
-        username: claims.sub,
-    });
-    next.run(req).await
 }

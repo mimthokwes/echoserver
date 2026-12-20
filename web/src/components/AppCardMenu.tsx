@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { MoreVertical, Power, RotateCw } from 'lucide-react'
 import { apiFetch, ApiError } from '../api/client'
-import type { AppSummary } from '../pages/DashboardPage'
+import type { AppSummary } from '../types/app'
 
 interface AppCardMenuProps {
   app: AppSummary

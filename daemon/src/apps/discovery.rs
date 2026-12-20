@@ -1,0 +1,165 @@
+use std::collections::BTreeMap;
+
+use axum::{Json, extract::State, response::IntoResponse};
+use bollard::{Docker, container::ListContainersOptions};
+
+use crate::AppState;
+
+use super::models::{AppSummary, AppsListResponse};
+
+const PALETTE: [&str; 6] = [
+    "#2563EB", // blue
+    "#D97706", // amber
+    "#10B981", // emerald
+    "#DB2777", // pink
+    "#7C3AED", // violet
+    "#0891B2", // cyan
+];
+
+fn pick_color(name: &str) -> String {
+    let sum: usize = name.bytes().map(|b| b as usize).sum();
+    PALETTE[sum % PALETTE.len()].to_string()
+}
+
+fn make_initials(name: &str) -> String {
+    let cleaned: Vec<char> = name
+        .chars()
+        .filter(|c| c.is_alphanumeric() || *c == '-' || *c == '_')
+        .collect();
+    let s: String = cleaned.into_iter().collect();
+    let parts: Vec<&str> = s.split(['-', '_']).filter(|p| !p.is_empty()).collect();
+    if parts.len() >= 2 {
+        let a = parts[0].chars().next().unwrap_or('A');
+        let b = parts[1].chars().next().unwrap_or('P');
+        return format!("{a}{b}").to_uppercase();
+    }
+    s.chars().take(2).collect::<String>().to_uppercase()
+}
+
+pub async fn list_apps_handler(State(state): State<AppState>) -> impl IntoResponse {
+    let stacks_dir = state.config.resolved_stacks_dir();
+    let mut grouped: BTreeMap<String, AppSummary> = BTreeMap::new();
+    let mut docker_available = false;
+    let mut total_containers = 0usize;
+    let mut running_containers = 0usize;
+
+    // 1. Scan stacks directory for compose projects
+    if let Ok(entries) = std::fs::read_dir(&stacks_dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir()
+                && (path.join("docker-compose.yml").exists()
+                    || path.join("docker-compose.yaml").exists()
+                    || path.join("compose.yml").exists())
+                && let Some(name) = path.file_name().and_then(|n| n.to_str())
+            {
+                let id = name.to_string();
+                let mut images = Vec::new();
+                for fname in ["docker-compose.yml", "docker-compose.yaml", "compose.yml"] {
+                    let fpath = path.join(fname);
+                    if fpath.exists()
+                        && let Ok(raw) = std::fs::read_to_string(&fpath)
+                        && let Ok(doc) = serde_yaml::from_str::<serde_yaml::Value>(&raw)
+                        && let Some(svcs) = doc.get("services").and_then(|v| v.as_mapping())
+                    {
+                        for (_, svc) in svcs {
+                            if let Some(img) = svc.get("image").and_then(|x| x.as_str()) {
+                                let s = img.to_string();
+                                if !images.contains(&s) {
+                                    images.push(s);
+                                }
+                            }
+                        }
+                    }
+                }
+                grouped.insert(
+                    id.clone(),
+                    AppSummary {
+                        id: id.clone(),
+                        name: id.clone(),
+                        initials: make_initials(&id),
+                        color: pick_color(&id),
+                        running_count: 0,
+                        total_count: 0,
+                        url_port: None,
+                        has_compose: true,
+                        images,
+                    },
+                );
+            }
+        }
+    }
+
+    // 2. Query Docker daemon via Bollard
+    if let Ok(docker) = Docker::connect_with_local_defaults()
+        && let Ok(containers) = docker
+            .list_containers(Some(ListContainersOptions::<String> {
+                all: true,
+                ..Default::default()
+            }))
+            .await
+    {
+        docker_available = true;
+        for c in containers {
+            total_containers += 1;
+            let is_running = c.state.as_deref() == Some("running");
+            if is_running {
+                running_containers += 1;
+            }
+
+            let labels = c.labels.as_ref();
+            let project = labels
+                .and_then(|l| l.get("com.docker.compose.project"))
+                .cloned()
+                .unwrap_or_else(|| {
+                    c.names
+                        .as_ref()
+                        .and_then(|n| n.first())
+                        .map(|s| s.trim_start_matches('/').to_string())
+                        .unwrap_or_else(|| "container".to_string())
+                });
+
+            let port = c
+                .ports
+                .as_ref()
+                .and_then(|ports| ports.iter().find_map(|p| p.public_port));
+
+            let entry = grouped.entry(project.clone()).or_insert_with(|| AppSummary {
+                id: project.clone(),
+                name: project.clone(),
+                initials: make_initials(&project),
+                color: pick_color(&project),
+                running_count: 0,
+                total_count: 0,
+                url_port: None,
+                has_compose: false,
+                images: Vec::new(),
+            });
+
+            entry.total_count += 1;
+            if is_running {
+                entry.running_count += 1;
+            }
+            if entry.url_port.is_none() && port.is_some() {
+                entry.url_port = port;
+            }
+            if let Some(img) = c.image.as_deref()
+                && !img.is_empty()
+                && !entry.images.iter().any(|x| x == img)
+            {
+                entry.images.push(img.to_string());
+            }
+        }
+    }
+
+    let apps: Vec<AppSummary> = grouped.into_values().collect();
+    let total_apps = apps.len();
+
+    Json(AppsListResponse {
+        apps,
+        total_apps,
+        running_containers,
+        total_containers,
+        docker_available,
+    })
+}

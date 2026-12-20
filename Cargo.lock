@@ -514,6 +514,7 @@ dependencies = [
  "clap",
  "futures-util",
  "jsonwebtoken",
+ "libc",
  "mime_guess",
  "rand 0.8.8",
  "rusqlite",
