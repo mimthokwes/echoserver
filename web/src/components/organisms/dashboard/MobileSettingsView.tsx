@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ChevronRight,
+  Download,
   HardDrive,
   Hash,
   Image as ImageIcon,
@@ -44,6 +45,18 @@ export function MobileSettingsView({
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [savingAccount, setSavingAccount] = useState(false)
+  const [installPrompt, setInstallPrompt] = useState<{
+    prompt: () => Promise<void>
+  } | null>(null)
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault()
+      setInstallPrompt(e as unknown as { prompt: () => Promise<void> })
+    }
+    window.addEventListener('beforeinstallprompt', onBeforeInstall)
+    return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall)
+  }, [])
 
   async function patchSettings(patch: Partial<DockraSettings>) {
     try {
@@ -305,6 +318,23 @@ export function MobileSettingsView({
             <ChevronRight className="h-4 w-4 text-slate-400" />
           </div>
         </button>
+
+        {installPrompt && (
+          <button
+            type="button"
+            onClick={async () => {
+              await installPrompt.prompt()
+              setInstallPrompt(null)
+            }}
+            className="w-full min-h-[48px] px-3.5 flex items-center justify-between gap-3 text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-3 text-sm font-semibold text-blue-400">
+              <Download className="h-4 w-4" aria-hidden="true" />
+              <span>Install Dockra App</span>
+            </div>
+            <ChevronRight className="h-4 w-4 text-slate-400" />
+          </button>
+        )}
       </div>
 
       {/* Grouped Card — Power & Session */}
