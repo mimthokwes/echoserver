@@ -209,7 +209,21 @@ fn parse_semver(v: &str) -> (u64, u64, u64) {
     )
 }
 
+static UPDATE_CACHE: std::sync::OnceLock<
+    tokio::sync::Mutex<Option<(std::time::Instant, serde_json::Value)>>,
+> = std::sync::OnceLock::new();
+
 pub async fn check_update_handler() -> impl IntoResponse {
+    let cache = UPDATE_CACHE.get_or_init(|| tokio::sync::Mutex::new(None));
+    {
+        let guard = cache.lock().await;
+        if let Some((checked_at, cached)) = &*guard
+            && checked_at.elapsed() < std::time::Duration::from_secs(24 * 60 * 60)
+        {
+            return (StatusCode::OK, Json(cached.clone())).into_response();
+        }
+    }
+
     let current = env!("CARGO_PKG_VERSION");
     let output = Command::new("curl")
         .args([
@@ -236,16 +250,17 @@ pub async fn check_update_handler() -> impl IntoResponse {
             .get("html_url")
             .and_then(|v| v.as_str())
             .unwrap_or("https://github.com/mimthokwes/dockra/releases/latest");
-        return (
-            StatusCode::OK,
-            Json(serde_json::json!({
-                "current_version": current,
-                "latest_version": latest,
-                "up_to_date": up_to_date,
-                "release_url": release_url
-            })),
-        )
-            .into_response();
+        let payload = serde_json::json!({
+            "current_version": current,
+            "latest_version": latest,
+            "up_to_date": up_to_date,
+            "release_url": release_url
+        });
+        {
+            let mut guard = cache.lock().await;
+            *guard = Some((std::time::Instant::now(), payload.clone()));
+        }
+        return (StatusCode::OK, Json(payload)).into_response();
     }
 
     (

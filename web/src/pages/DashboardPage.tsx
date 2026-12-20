@@ -64,11 +64,17 @@ export function DashboardPage({
     apiFetch<DockraSettings>('/api/settings')
       .then(setSettings)
       .catch(() => {})
-    apiFetch<UpdateCheckResult>('/api/system/check-update', { method: 'POST' })
-      .then((res) => {
-        if (!res.up_to_date) setUpdateInfo(res)
-      })
-      .catch(() => {})
+
+    const ONE_DAY_MS = 24 * 60 * 60 * 1000
+    const lastCheck = Number(localStorage.getItem('dockra_last_update_check') ?? '0')
+    if (Date.now() - lastCheck >= ONE_DAY_MS) {
+      localStorage.setItem('dockra_last_update_check', String(Date.now()))
+      apiFetch<UpdateCheckResult>('/api/system/check-update', { method: 'POST' })
+        .then((res) => {
+          if (!res.up_to_date) setUpdateInfo(res)
+        })
+        .catch(() => {})
+    }
   }, [])
 
   useEffect(() => {
