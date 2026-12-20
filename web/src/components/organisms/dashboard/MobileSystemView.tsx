@@ -55,8 +55,8 @@ export function MobileSystemView({
     : '--'
 
   const storagePercent = Math.round(sys?.storage?.percent ?? 0)
-  const storageUsedGb = sys?.storage ? formatGB(sys.storage.used_bytes) : '--'
-  const storageTotalGb = sys?.storage ? formatGB(sys.storage.total_bytes) : '--'
+  const storageUsedGb = sys?.storage ? formatGB(sys.storage.used_bytes, 0) : '--'
+  const storageTotalGb = sys?.storage ? formatGB(sys.storage.total_bytes, 0) : '--'
   const storageHealthy = sys?.storage?.healthy !== false
 
   const apps = appsData?.apps ?? []
@@ -165,9 +165,6 @@ export function MobileSystemView({
             <span className="text-2xl font-bold text-slate-50">
               {storagePercent}%
             </span>
-            <span className="text-[11px] text-slate-400">
-              {storageUsedGb}/{storageTotalGb} GB
-            </span>
           </div>
           <div className="h-2 w-full rounded-full bg-[#090d16] overflow-hidden">
             <div
@@ -175,13 +172,18 @@ export function MobileSystemView({
               style={{ width: `${Math.min(100, storagePercent)}%` }}
             />
           </div>
-          <span
-            className={`text-[11px] font-semibold ${
-              storageHealthy ? 'text-emerald-300' : 'text-amber-300'
-            }`}
-          >
-            {storageHealthy ? 'Healthy' : 'High usage'}
-          </span>
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span
+              className={`font-semibold shrink-0 ${
+                storageHealthy ? 'text-emerald-300' : 'text-amber-300'
+              }`}
+            >
+              {storageHealthy ? 'Healthy' : 'High'}
+            </span>
+            <span className="text-slate-400 font-mono truncate">
+              {storageUsedGb}/{storageTotalGb} GB
+            </span>
+          </div>
         </div>
       </div>
 
