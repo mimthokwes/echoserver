@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import {
   FilePlus,
   FolderPlus,
@@ -6,7 +7,7 @@ import {
   Upload,
 } from 'lucide-react'
 import type { FileEntry } from '../../types/files'
-import { isEditableTextFile, isImageFile } from '../FileIcons'
+import { isEditableTextFile } from '../FileIcons'
 
 interface FileItemContextMenuProps {
   entry: FileEntry
@@ -31,10 +32,14 @@ export function FileItemContextMenu({
   onCopy,
   onDelete,
 }: FileItemContextMenuProps) {
+  const [confirmDelete, setConfirmDelete] = useState(false)
+
+  useEffect(() => {
+    setConfirmDelete(false)
+  }, [entry.path])
+
   const canOpen =
-    entry.is_dir ||
-    isImageFile(entry.ext) ||
-    isEditableTextFile(entry.ext, entry.name)
+    entry.is_dir || isEditableTextFile(entry.ext, entry.name)
 
   return (
     <div
@@ -51,11 +56,7 @@ export function FileItemContextMenu({
           }}
           className="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-[#151e32] cursor-pointer"
         >
-          {entry.is_dir
-            ? 'Open'
-            : isImageFile(entry.ext)
-              ? 'Preview'
-              : 'Edit'}
+          {entry.is_dir ? 'Open' : 'Edit'}
         </button>
       )}
 
@@ -107,12 +108,20 @@ export function FileItemContextMenu({
       <button
         type="button"
         onClick={() => {
+          if (!confirmDelete) {
+            setConfirmDelete(true)
+            return
+          }
           onClose()
           onDelete(entry)
         }}
-        className="w-full px-3.5 py-2 text-left text-red-400 hover:bg-red-500/10 cursor-pointer"
+        className={`w-full px-3.5 py-2 text-left cursor-pointer transition-colors ${
+          confirmDelete
+            ? 'bg-red-500/15 text-red-400 font-semibold hover:bg-red-500/25'
+            : 'text-red-400 hover:bg-red-500/10'
+        }`}
       >
-        Delete
+        {confirmDelete ? 'Are you sure?' : 'Delete'}
       </button>
     </div>
   )

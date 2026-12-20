@@ -96,7 +96,7 @@ export function DashboardPage({
     return () => window.removeEventListener('keydown', onEsc)
   }, [bgMenu])
 
-  function handleEmptySurfaceAction(e: MouseEvent<HTMLDivElement>) {
+  function handleEmptyContextMenu(e: MouseEvent<HTMLDivElement>) {
     if (
       managedApp ||
       addAppOpen ||
@@ -115,12 +115,7 @@ export function DashboardPage({
       setBgMenu(null)
       return
     }
-    if (e.type === 'contextmenu') {
-      e.preventDefault()
-    } else if (bgMenu) {
-      setBgMenu(null)
-      return
-    }
+    e.preventDefault()
     setBgMenu({
       x: Math.min(e.clientX, Math.max(12, window.innerWidth - 190)),
       y: Math.min(e.clientY, Math.max(12, window.innerHeight - 64)),
@@ -130,8 +125,8 @@ export function DashboardPage({
   return (
     <div
       style={bgStyle}
-      onClick={handleEmptySurfaceAction}
-      onContextMenu={handleEmptySurfaceAction}
+      onClick={() => bgMenu && setBgMenu(null)}
+      onContextMenu={handleEmptyContextMenu}
       className="h-screen overflow-hidden bg-[#090d16] text-slate-100 flex flex-col"
     >
       <DashboardTopBar
