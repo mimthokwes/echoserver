@@ -5,6 +5,7 @@ interface ModalProps {
   onClose: () => void
   children: ReactNode
   maxWidthClass?: string
+  mobileFullScreen?: boolean
 }
 
 export function Modal({
@@ -12,6 +13,7 @@ export function Modal({
   onClose,
   children,
   maxWidthClass = 'max-w-4xl',
+  mobileFullScreen = false,
 }: ModalProps) {
   useEffect(() => {
     if (!open) return
@@ -26,11 +28,17 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm ${
+        mobileFullScreen ? 'p-0 md:p-4' : 'p-4'
+      }`}
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidthClass} rounded-2xl border border-[#24324a] bg-[#0f172a] shadow-2xl overflow-hidden`}
+        className={`w-full ${maxWidthClass} border-[#24324a] bg-[#0f172a] shadow-2xl overflow-hidden ${
+          mobileFullScreen
+            ? 'h-full md:h-auto rounded-none md:rounded-2xl border-0 md:border'
+            : 'rounded-2xl border'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         {children}
