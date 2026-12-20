@@ -60,7 +60,7 @@ Release build (`echoserverd v0.1.3`) footprint and HTTP benchmark on a low-power
 | :--- | :--- | :--- |
 | **Release Binary Size** | **14.18 MB** (`11.02 MB` stripped) | Single static binary with embedded UI (`968 KB`) & bundled SQLite |
 | **Startup Time** | **~514 ms** | Ready to serve `/api/health` (`200 OK`) |
-| **Idle RAM (`VmRSS`)** | **12.77 MB** (6 threads) | Single-process modular monolith, zero GC overhead |
+| **Idle RAM (`VmRSS`)** | **12.77 MB** | Single-process modular monolith, zero GC overhead |
 | **Post-Load RAM (`VmRSS`)** | **13.84 MB** | After 800 concurrent HTTP requests |
 | **API Throughput (`/api/health`)** | **~608 req/s** | 10 concurrent workers (no keep-alive): `8.03 ms` p50, `17.34 ms` p95 |
 | **Static UI Throughput (`/`)** | **~1,113 req/s** | 10 concurrent workers (no keep-alive): `7.57 ms` p50, `16.34 ms` p95 |
