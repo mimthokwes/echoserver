@@ -37,6 +37,7 @@ export function AppCard({
 
       <AppIcon
         name={app.name}
+        iconUrl={app.icon_url}
         images={app.images}
         initials={app.initials}
         color={app.color}

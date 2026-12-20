@@ -14,8 +14,37 @@ use super::{
     compose::{
         apply_service_config, find_compose_file, parse_port_str, parse_volume_str, run_compose,
     },
-    models::{ComposeResponse, ComposeServiceConfig, EnvVar, UpdateComposeRequest},
+    models::{
+        ComposeResponse, ComposeServiceConfig, EnvVar, UpdateAppMetaRequest, UpdateComposeRequest,
+    },
 };
+
+pub async fn update_app_meta_handler(
+    State(state): State<AppState>,
+    Path(app_id): Path<String>,
+    Json(body): Json<UpdateAppMetaRequest>,
+) -> Response {
+    if app_id.trim().is_empty() || app_id.contains("..") || app_id.contains('/') {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "Invalid app id" })),
+        )
+            .into_response();
+    }
+
+    match state.db.set_app_meta(
+        &app_id,
+        body.title.as_deref(),
+        body.icon_url.as_deref(),
+    ) {
+        Ok(()) => Json(serde_json::json!({ "ok": true })).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e })),
+        )
+            .into_response(),
+    }
+}
 
 pub async fn get_compose_handler(
     State(state): State<AppState>,
@@ -25,8 +54,10 @@ pub async fn get_compose_handler(
     let compose_file = find_compose_file(&stacks_dir, &app_id);
 
     // Fetch live containers for status & IDs
-    let mut container_map: BTreeMap<String, (String, bool, String)> = BTreeMap::new();
-    if let Ok(docker) = Docker::connect_with_local_defaults()
+    let docker = Docker::connect_with_local_defaults().ok();
+    let mut container_map: BTreeMap<String, (String, String, bool, String, Option<String>)> =
+        BTreeMap::new();
+    if let Some(ref docker) = docker
         && let Ok(list) = docker
             .list_containers(Some(ListContainersOptions::<String> {
                 all: true,
@@ -54,16 +85,16 @@ pub async fn get_compose_handler(
                     .and_then(|l| l.get("com.docker.compose.service"))
                     .cloned()
                     .unwrap_or_else(|| cname.clone());
-                let short_id = c
-                    .id
-                    .as_deref()
-                    .unwrap_or_default()
-                    .chars()
-                    .take(12)
-                    .collect::<String>();
+                let config_file = c
+                    .labels
+                    .as_ref()
+                    .and_then(|l| l.get("com.docker.compose.project.config_files"))
+                    .cloned();
+                let full_id = c.id.unwrap_or_default();
+                let short_id = full_id.chars().take(12).collect::<String>();
                 let running = c.state.as_deref() == Some("running");
                 let image = c.image.unwrap_or_default();
-                container_map.insert(svc_name, (short_id, running, image));
+                container_map.insert(svc_name, (full_id, short_id, running, image, config_file));
             }
         }
     }
@@ -146,7 +177,7 @@ pub async fn get_compose_handler(
 
                 let (container_id, running) = container_map
                     .get(&name)
-                    .map(|(id, run, _)| (Some(id.clone()), *run))
+                    .map(|(_, short_id, run, _, _)| (Some(short_id.clone()), *run))
                     .unwrap_or((None, false));
 
                 services.push(ComposeServiceConfig {
@@ -178,7 +209,8 @@ pub async fn get_compose_handler(
         .into_response();
     }
 
-    // Read-only fallback for standalone containers without compose file
+    // Read-only fallback for external Compose stacks & standalone containers:
+    // inspect live containers via Docker API to populate ports, volumes, and env vars.
     if container_map.is_empty() {
         return (
             StatusCode::NOT_FOUND,
@@ -187,22 +219,84 @@ pub async fn get_compose_handler(
             .into_response();
     }
 
-    let services = container_map
-        .into_iter()
-        .map(|(name, (cid, running, image))| ComposeServiceConfig {
+    let mut detected_compose_path: Option<String> = None;
+    let mut services = Vec::with_capacity(container_map.len());
+    for (name, (full_id, short_id, running, image, config_file)) in container_map {
+        if detected_compose_path.is_none() {
+            detected_compose_path = config_file;
+        }
+        let mut ports = Vec::new();
+        let mut volumes = Vec::new();
+        let mut environment = Vec::new();
+
+        if let Some(ref docker) = docker
+            && !full_id.is_empty()
+            && let Ok(info) = docker.inspect_container(&full_id, None).await
+        {
+            if let Some(bindings) = info.host_config.and_then(|hc| hc.port_bindings) {
+                for (container_proto, host_list) in bindings {
+                    let (c_port, proto) = container_proto
+                        .split_once('/')
+                        .unwrap_or((&container_proto, "tcp"));
+                    if let Some(list) = host_list {
+                        for b in list {
+                            if let Some(host_port) = b.host_port
+                                && !host_port.is_empty()
+                            {
+                                ports.push(super::models::PortMapping {
+                                    host: host_port,
+                                    container: c_port.to_string(),
+                                    protocol: proto.to_string(),
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+
+            if let Some(mounts) = info.mounts {
+                for m in mounts {
+                    let host = m
+                        .source
+                        .filter(|s| !s.is_empty())
+                        .or(m.name)
+                        .unwrap_or_default();
+                    let container = m.destination.unwrap_or_default();
+                    if !container.is_empty() {
+                        volumes.push(super::models::VolumeMapping { host, container });
+                    }
+                }
+            }
+
+            if let Some(envs) = info.config.and_then(|cfg| cfg.env) {
+                for item in envs {
+                    let (k, v) = item.split_once('=').unwrap_or((&item, ""));
+                    environment.push(EnvVar {
+                        key: k.to_string(),
+                        value: v.to_string(),
+                    });
+                }
+            }
+        }
+
+        services.push(ComposeServiceConfig {
             name,
             image,
-            ports: Vec::new(),
-            volumes: Vec::new(),
-            environment: Vec::new(),
-            container_id: Some(cid),
+            ports,
+            volumes,
+            environment,
+            container_id: Some(short_id),
             running,
-        })
-        .collect();
+        });
+    }
+
+    let compose_path = detected_compose_path
+        .map(|p| format!("{p} (read-only)"))
+        .unwrap_or_else(|| "standalone container (read-only)".to_string());
 
     Json(ComposeResponse {
         app_id,
-        compose_path: "standalone container (read-only)".to_string(),
+        compose_path,
         editable: false,
         services,
     })

@@ -1,4 +1,5 @@
 use std::{
+    collections::HashMap,
     fs,
     path::Path,
     sync::{Arc, Mutex},
@@ -6,6 +7,13 @@ use std::{
 
 use rand::{RngCore, rngs::OsRng};
 use rusqlite::Connection;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct AppMeta {
+    pub title: Option<String>,
+    pub icon_url: Option<String>,
+}
 
 #[derive(Clone)]
 pub struct Db {
@@ -125,6 +133,64 @@ impl Db {
             [key, value],
         )
         .map_err(|e| format!("failed to save setting {key}: {e}"))?;
+        Ok(())
+    }
+
+    pub fn get_all_app_meta(&self) -> HashMap<String, AppMeta> {
+        let mut map = HashMap::new();
+        let Ok(conn) = self.conn.lock() else {
+            return map;
+        };
+        let Ok(mut stmt) =
+            conn.prepare("SELECT key, value FROM settings WHERE key LIKE 'app_meta:%'")
+        else {
+            return map;
+        };
+        let Ok(rows) = stmt.query_map([], |row| {
+            let k: String = row.get(0)?;
+            let v: String = row.get(1)?;
+            Ok((k, v))
+        }) else {
+            return map;
+        };
+        for row in rows.flatten() {
+            if let Some(app_id) = row.0.strip_prefix("app_meta:")
+                && let Ok(meta) = serde_json::from_str::<AppMeta>(&row.1)
+            {
+                map.insert(app_id.to_string(), meta);
+            }
+        }
+        map
+    }
+
+    pub fn set_app_meta(
+        &self,
+        app_id: &str,
+        title: Option<&str>,
+        icon_url: Option<&str>,
+    ) -> Result<(), String> {
+        let clean_title = title.map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+        let clean_icon = icon_url.map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+        let key = format!("app_meta:{app_id}");
+
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        if clean_title.is_none() && clean_icon.is_none() {
+            conn.execute("DELETE FROM settings WHERE key = ?1", [&key])
+                .map_err(|e| format!("failed to clear app meta: {e}"))?;
+            return Ok(());
+        }
+
+        let meta = AppMeta {
+            title: clean_title,
+            icon_url: clean_icon,
+        };
+        let raw = serde_json::to_string(&meta).map_err(|e| e.to_string())?;
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES (?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [&key, &raw],
+        )
+        .map_err(|e| format!("failed to save app meta: {e}"))?;
         Ok(())
     }
 }

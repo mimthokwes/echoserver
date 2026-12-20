@@ -1,6 +1,7 @@
 export interface AppSummary {
   id: string
   name: string
+  icon_url?: string | null
   initials: string
   color: string
   running_count: number

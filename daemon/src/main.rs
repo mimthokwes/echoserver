@@ -164,6 +164,7 @@ async fn main() {
             "/apps/{id}/compose",
             get(apps::get_compose_handler).put(apps::update_compose_handler),
         )
+        .route("/apps/{id}/meta", axum::routing::put(apps::update_app_meta_handler))
         .route("/files/locations", get(files::locations_handler))
         .route(
             "/files",

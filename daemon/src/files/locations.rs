@@ -1,3 +1,8 @@
+use std::{
+    collections::{HashMap, HashSet},
+    path::{Path, PathBuf},
+};
+
 use axum::{
     Json,
     extract::State,
@@ -13,6 +18,86 @@ use super::{
     models::{EjectRequest, FileLocation, LocationsResponse},
     path::{canonical_data_dir, err},
 };
+
+fn decode_udev_label(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let bytes = raw.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'\\'
+            && i + 3 < bytes.len()
+            && bytes[i + 1] == b'x'
+            && let Ok(hex) = std::str::from_utf8(&bytes[i + 2..i + 4])
+            && let Ok(val) = u8::from_str_radix(hex, 16)
+        {
+            out.push(val as char);
+            i += 4;
+            continue;
+        }
+        out.push(bytes[i] as char);
+        i += 1;
+    }
+    out
+}
+
+fn device_label_map() -> HashMap<PathBuf, String> {
+    let mut map = HashMap::new();
+    let Ok(entries) = std::fs::read_dir("/dev/disk/by-label") else {
+        return map;
+    };
+    for entry in entries.flatten() {
+        let Ok(target) = std::fs::canonicalize(entry.path()) else {
+            continue;
+        };
+        if let Some(raw_name) = entry.file_name().to_str() {
+            let label = decode_udev_label(raw_name);
+            if !label.is_empty() {
+                map.entry(target).or_insert(label);
+            }
+        }
+    }
+    map
+}
+
+fn is_excluded_mount(mp: &str, dev_name: &str, fs_type: &str) -> bool {
+    if !dev_name.starts_with("/dev/") || dev_name.starts_with("/dev/loop") {
+        return true;
+    }
+    const EXCLUDED_PREFIXES: &[&str] = &[
+        "/var/lib/docker",
+        "/run/docker",
+        "/var/lib/containerd",
+        "/run/containerd",
+        "/snap/",
+        "/boot",
+        "/sys/",
+        "/proc/",
+    ];
+    if EXCLUDED_PREFIXES.iter().any(|p| mp.starts_with(p)) {
+        return true;
+    }
+    matches!(
+        fs_type.to_ascii_lowercase().as_str(),
+        "overlay" | "tmpfs" | "devtmpfs" | "squashfs" | "proc" | "sysfs" | "nsfs"
+    )
+}
+
+fn resolve_disk_label(
+    dev_name: &str,
+    mount_point: &Path,
+    labels: &HashMap<PathBuf, String>,
+) -> String {
+    if let Ok(canon) = std::fs::canonicalize(dev_name)
+        && let Some(label) = labels.get(&canon)
+    {
+        return label.clone();
+    }
+    mount_point
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("USB")
+        .to_string()
+}
 
 pub async fn locations_handler(State(state): State<AppState>) -> impl IntoResponse {
     let data = canonical_data_dir(&state);
@@ -57,6 +142,9 @@ pub async fn locations_handler(State(state): State<AppState>) -> impl IntoRespon
     ];
 
     let disks = Disks::new_with_refreshed_list();
+    let labels = device_label_map();
+    let media_dir = data.join("Media");
+    let mut seen_mounts = HashSet::new();
     let mut externals = Vec::new();
     let mut used_bytes = 0u64;
     let mut total_bytes = 1u64;
@@ -71,17 +159,23 @@ pub async fn locations_handler(State(state): State<AppState>) -> impl IntoRespon
             );
             total_bytes = total;
             used_bytes = used;
-        } else if d.is_removable()
+            continue;
+        }
+
+        let dev_name = d.name().to_string_lossy();
+        let fs_type = d.file_system().to_string_lossy();
+        if is_excluded_mount(&mp, &dev_name, &fs_type) {
+            continue;
+        }
+
+        let is_external_mount = d.is_removable()
             || mp.starts_with("/media/")
             || mp.starts_with("/mnt/")
             || mp.starts_with("/run/media/")
-        {
-            let name = d
-                .mount_point()
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("USB")
-                .to_string();
+            || d.mount_point().starts_with(&media_dir);
+
+        if is_external_mount && seen_mounts.insert(mp.clone()) {
+            let name = resolve_disk_label(&dev_name, d.mount_point(), &labels);
             let gb = d.total_space() as f64 / (1024.0 * 1024.0 * 1024.0);
             externals.push(FileLocation {
                 id: mp.clone(),

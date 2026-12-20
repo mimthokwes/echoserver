@@ -77,6 +77,7 @@ pub async fn list_apps_handler(State(state): State<AppState>) -> impl IntoRespon
                     AppSummary {
                         id: id.clone(),
                         name: id.clone(),
+                        icon_url: None,
                         initials: make_initials(&id),
                         color: pick_color(&id),
                         running_count: 0,
@@ -127,6 +128,7 @@ pub async fn list_apps_handler(State(state): State<AppState>) -> impl IntoRespon
             let entry = grouped.entry(project.clone()).or_insert_with(|| AppSummary {
                 id: project.clone(),
                 name: project.clone(),
+                icon_url: None,
                 initials: make_initials(&project),
                 color: pick_color(&project),
                 running_count: 0,
@@ -152,7 +154,22 @@ pub async fn list_apps_handler(State(state): State<AppState>) -> impl IntoRespon
         }
     }
 
-    let apps: Vec<AppSummary> = grouped.into_values().collect();
+    let app_meta = state.db.get_all_app_meta();
+    let apps: Vec<AppSummary> = grouped
+        .into_values()
+        .map(|mut app| {
+            if let Some(meta) = app_meta.get(&app.id) {
+                if let Some(title) = meta.title.as_deref().filter(|s| !s.is_empty()) {
+                    app.name = title.to_string();
+                    app.initials = make_initials(title);
+                }
+                if let Some(icon) = meta.icon_url.as_deref().filter(|s| !s.is_empty()) {
+                    app.icon_url = Some(icon.to_string());
+                }
+            }
+            app
+        })
+        .collect();
     let total_apps = apps.len();
 
     Json(AppsListResponse {

@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 pub struct AppSummary {
     pub id: String,
     pub name: String,
+    pub icon_url: Option<String>,
     pub initials: String,
     pub color: String,
     pub running_count: usize,
@@ -70,6 +71,12 @@ pub struct ComposeResponse {
 #[derive(Deserialize)]
 pub struct UpdateComposeRequest {
     pub services: Vec<ComposeServiceConfig>,
+}
+
+#[derive(Deserialize)]
+pub struct UpdateAppMetaRequest {
+    pub title: Option<String>,
+    pub icon_url: Option<String>,
 }
 
 #[derive(Deserialize)]

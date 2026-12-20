@@ -29,6 +29,10 @@ export function ManageAppModal({
   const [services, setServices] = useState<ComposeServiceConfig[]>([])
   const [selectedIdx, setSelectedIdx] = useState(0)
   const [tab, setTab] = useState<'config' | 'logs' | 'shell'>('config')
+  const [titleInput, setTitleInput] = useState('')
+  const [iconUrlInput, setIconUrlInput] = useState('')
+  const [metaDirty, setMetaDirty] = useState(false)
+  const [composeDirty, setComposeDirty] = useState(false)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -39,6 +43,10 @@ export function ManageAppModal({
     setError(null)
     setTab('config')
     setSelectedIdx(0)
+    setTitleInput(app.name !== app.id ? app.name : '')
+    setIconUrlInput(app.icon_url ?? '')
+    setMetaDirty(false)
+    setComposeDirty(false)
 
     apiFetch<ComposeResponse>(`/api/apps/${encodeURIComponent(app.id)}/compose`)
       .then((res) => {
@@ -54,26 +62,39 @@ export function ManageAppModal({
   if (!app) return null
 
   const active = services[selectedIdx]
+  const canSave = metaDirty || (Boolean(data?.editable) && composeDirty)
 
   function updateActive(updater: (svc: ComposeServiceConfig) => ComposeServiceConfig) {
+    setComposeDirty(true)
     setServices((prev) =>
       prev.map((s, idx) => (idx === selectedIdx ? updater(s) : s)),
     )
   }
 
   async function handleSave() {
-    if (!app || !data?.editable) return
+    if (!app || !canSave) return
     setSaving(true)
     setError(null)
     try {
-      await apiFetch(`/api/apps/${encodeURIComponent(app.id)}/compose`, {
-        method: 'PUT',
-        body: JSON.stringify({ services }),
-      })
+      if (metaDirty) {
+        await apiFetch(`/api/apps/${encodeURIComponent(app.id)}/meta`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            title: titleInput,
+            icon_url: iconUrlInput,
+          }),
+        })
+      }
+      if (data?.editable && composeDirty) {
+        await apiFetch(`/api/apps/${encodeURIComponent(app.id)}/compose`, {
+          method: 'PUT',
+          body: JSON.stringify({ services }),
+        })
+      }
       onSaved()
       onClose()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to save compose')
+      setError(err instanceof ApiError ? err.message : 'Failed to save app settings')
     } finally {
       setSaving(false)
     }
@@ -95,7 +116,8 @@ export function ManageAppModal({
             </button>
             <div className="hidden md:block">
               <AppIcon
-                name={app.name}
+                name={titleInput.trim() || app.name}
+                iconUrl={iconUrlInput}
                 images={app.images}
                 initials={app.initials}
                 color={app.color}
@@ -258,12 +280,62 @@ export function ManageAppModal({
                 </div>
               )}
 
-              {!loading && active && tab === 'config' && (
-                <AppSettingsTab
-                  service={active}
-                  editable={Boolean(data?.editable)}
-                  onChange={updateActive}
-                />
+              {!loading && tab === 'config' && (
+                <div className="flex flex-col gap-5">
+                  <div className="rounded-xl border border-[#24324a] bg-[#111827]/70 p-4 flex flex-col gap-3.5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                          Title
+                        </label>
+                        <input
+                          type="text"
+                          value={titleInput}
+                          placeholder={app.id}
+                          onChange={(e) => {
+                            setTitleInput(e.target.value)
+                            setMetaDirty(true)
+                          }}
+                          className="h-9 w-full rounded-lg border border-[#24324a] bg-[#0b1120] px-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#2563eb] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                          Icon URL
+                        </label>
+                        <div className="flex items-center gap-2.5">
+                          <AppIcon
+                            name={titleInput.trim() || app.name}
+                            iconUrl={iconUrlInput}
+                            images={app.images}
+                            initials={app.initials}
+                            color={app.color}
+                            size="sm"
+                          />
+                          <input
+                            type="text"
+                            value={iconUrlInput}
+                            placeholder="https://... (kosongkan untuk default)"
+                            onChange={(e) => {
+                              setIconUrlInput(e.target.value)
+                              setMetaDirty(true)
+                            }}
+                            className="h-9 flex-1 min-w-0 rounded-lg border border-[#24324a] bg-[#0b1120] px-3 text-xs text-slate-100 font-mono placeholder:text-slate-500 focus:border-[#2563eb] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {active && (
+                    <AppSettingsTab
+                      service={active}
+                      editable={Boolean(data?.editable)}
+                      onChange={updateActive}
+                    />
+                  )}
+                </div>
               )}
 
               {!loading && active && tab === 'logs' && (
@@ -279,14 +351,18 @@ export function ManageAppModal({
             </div>
 
             {/* Mobile Sticky Footer */}
-            {data?.editable && tab === 'config' && (
+            {canSave && tab === 'config' && (
               <div className="md:hidden px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-[#24324a] bg-[#0f172a] shrink-0">
                 <Button
                   disabled={saving}
                   onClick={handleSave}
                   className="w-full h-12 rounded-xl text-sm font-semibold"
                 >
-                  {saving ? 'Saving...' : 'Save & Restart Container'}
+                  {saving
+                    ? 'Saving...'
+                    : composeDirty
+                      ? 'Save & Restart Container'
+                      : 'Save'}
                 </Button>
               </div>
             )}
@@ -300,7 +376,7 @@ export function ManageAppModal({
                 <Button variant="secondary" size="sm" onClick={onClose}>
                   Cancel
                 </Button>
-                {data?.editable && tab === 'config' && (
+                {canSave && tab === 'config' && (
                   <Button size="sm" disabled={saving} onClick={handleSave}>
                     {saving ? 'Saving...' : 'Save'}
                   </Button>
