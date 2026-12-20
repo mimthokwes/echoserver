@@ -18,7 +18,9 @@
 
 ---
 
-## Quick Install (ARM64 STB / x86_64 Linux)
+## Installation
+
+### Quick Install (ARM64 STB / x86_64 Linux)
 
 Run on your server (requires `root` and Docker installed):
 
@@ -34,11 +36,9 @@ Once installed, open **`http://<SERVER-IP>:7000`** in your browser to create you
 echoserverd --port 7000 --data-dir /DATA
 ```
 
----
+### Local Development
 
-## Local Development
-
-Requirements: **Rust** (with `cargo`), **Node.js 20+**, and **Docker**.
+Requirements: **Rust** (`cargo`), **Node.js 20+**, and **Docker**.
 
 ```bash
 # Terminal 1: Start Rust daemon on :7000
@@ -49,6 +49,21 @@ npm --prefix web run dev
 ```
 
 Open **`http://localhost:5000`** for hot-reload development, or **`http://localhost:7000`** to test the embedded build.
+
+---
+
+## Performance
+
+Release build (`echoserverd v0.1.3`) footprint and HTTP benchmark on a low-power dual-core x86_64 host (idle state, no active containers):
+
+| Metric | Result | Notes |
+| :--- | :--- | :--- |
+| **Release Binary Size** | **14.18 MB** (`11.02 MB` stripped) | Single static binary with embedded UI (`968 KB`) & bundled SQLite |
+| **Startup Time** | **~514 ms** | Ready to serve `/api/health` (`200 OK`) |
+| **Idle RAM (`VmRSS`)** | **12.77 MB** (6 threads) | Single-process modular monolith, zero GC overhead |
+| **Post-Load RAM (`VmRSS`)** | **13.84 MB** | After 800 concurrent HTTP requests |
+| **API Throughput (`/api/health`)** | **~608 req/s** | 10 concurrent workers (no keep-alive): `8.03 ms` p50, `17.34 ms` p95 |
+| **Static UI Throughput (`/`)** | **~1,113 req/s** | 10 concurrent workers (no keep-alive): `7.57 ms` p50, `16.34 ms` p95 |
 
 ---
 
