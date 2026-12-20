@@ -1,6 +1,6 @@
-import { FolderOpen, LayoutGrid, Server, Settings } from 'lucide-react'
+import { LayoutGrid, Server, Settings } from 'lucide-react'
 
-export type MobileTab = 'apps' | 'system' | 'files' | 'settings'
+export type MobileTab = 'apps' | 'system' | 'settings'
 
 interface MobileBottomNavProps {
   activeTab: MobileTab
@@ -10,7 +10,6 @@ interface MobileBottomNavProps {
 const NAV_ITEMS: { id: MobileTab; label: string; icon: typeof LayoutGrid }[] = [
   { id: 'apps', label: 'Apps', icon: LayoutGrid },
   { id: 'system', label: 'System', icon: Server },
-  { id: 'files', label: 'Files', icon: FolderOpen },
   { id: 'settings', label: 'Settings', icon: Settings },
 ]
 
