@@ -14,6 +14,7 @@ import {
   MobileBottomNav,
   type MobileTab,
 } from '../components/organisms/dashboard/MobileBottomNav'
+import { MobileSystemView } from '../components/organisms/dashboard/MobileSystemView'
 import { WallpaperModal } from '../components/organisms/dashboard/WallpaperModal'
 import { useApps } from '../hooks/useApps'
 import { useSystemStream } from '../hooks/useSystemStream'
@@ -187,6 +188,16 @@ export function DashboardPage({
             </div>
           )}
         </main>
+
+        {mobileTab === 'system' && (
+          <MobileSystemView
+            hostname={hostname}
+            sys={sys}
+            appsData={appsData}
+            onOpenStats={() => setStatsOpen(true)}
+            onRefresh={refreshApps}
+          />
+        )}
       </div>
 
       <ManageAppModal
