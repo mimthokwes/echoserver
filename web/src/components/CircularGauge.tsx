@@ -48,8 +48,8 @@ export function CircularGauge({
           <span className="text-[10px] text-slate-400 ml-0.5 mt-1">%</span>
         </div>
       </div>
-      <span className="text-[11px] font-medium text-slate-400 mt-1">{label}</span>
-      <span className="text-[11px] text-slate-500 font-mono">{sublabel}</span>
+      <span className="text-[11px] font-medium text-white mt-1">{label}</span>
+      <span className="text-[11px] text-white font-mono">{sublabel}</span>
     </div>
   )
 }

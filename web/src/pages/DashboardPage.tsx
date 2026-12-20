@@ -276,7 +276,7 @@ export function DashboardPage({
                 percent={sys?.ram_percent ?? 0}
                 color="#38bdf8"
                 label="RAM"
-                sublabel={sys ? `${formatGB(sys.ram_used_bytes)} GB` : '-- GB'}
+                sublabel={sys ? `${formatGB(sys.ram_total_bytes)} GB` : '-- GB'}
               />
             </div>
 

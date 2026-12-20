@@ -312,7 +312,34 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
     }
   }
 
-  const breadcrumbs = currentPath.split('/').filter(Boolean)
+  const dataPath = locations?.shortcuts.find((s) => s.id === 'data')?.path ?? ''
+  const isInDataDir =
+    Boolean(dataPath) &&
+    dataPath !== '/' &&
+    (currentPath === dataPath || currentPath.startsWith(dataPath + '/'))
+
+  const breadcrumbItems: Array<{ label: string; target: string }> = isInDataDir
+    ? [
+        {
+          label: dataPath.split('/').filter(Boolean).pop() ?? 'data',
+          target: dataPath,
+        },
+        ...currentPath
+          .slice(dataPath.length)
+          .split('/')
+          .filter(Boolean)
+          .map((seg, i, arr) => ({
+            label: seg,
+            target: `${dataPath}/${arr.slice(0, i + 1).join('/')}`,
+          })),
+      ]
+    : currentPath
+        .split('/')
+        .filter(Boolean)
+        .map((seg, i, arr) => ({
+          label: seg,
+          target: '/' + arr.slice(0, i + 1).join('/'),
+        }))
 
   return (
     <>
@@ -400,21 +427,18 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
                 >
                   Root
                 </button>
-                {breadcrumbs.map((seg, i) => {
-                  const target = '/' + breadcrumbs.slice(0, i + 1).join('/')
-                  return (
-                    <span key={target} className="flex items-center gap-1.5 shrink-0">
-                      <ChevronRight className="h-3.5 w-3.5 text-slate-500" />
-                      <button
-                        type="button"
-                        onClick={() => loadDir(target)}
-                        className="hover:text-blue-400 cursor-pointer"
-                      >
-                        {seg}
-                      </button>
-                    </span>
-                  )
-                })}
+                {breadcrumbItems.map(({ label, target }) => (
+                  <span key={target} className="flex items-center gap-1.5 shrink-0">
+                    <ChevronRight className="h-3.5 w-3.5 text-slate-500" />
+                    <button
+                      type="button"
+                      onClick={() => loadDir(target)}
+                      className="hover:text-blue-400 cursor-pointer"
+                    >
+                      {label}
+                    </button>
+                  </span>
+                ))}
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
@@ -594,7 +618,7 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
                 e.preventDefault()
                 openEmptyMenu(e.clientX, e.clientY)
               }}
-              className="flex-1 overflow-y-auto px-7 pb-6"
+              className="flex-1 overflow-y-auto px-7 pt-1 pb-6"
             >
               {viewMode === 'grid' ? (
                 <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
@@ -611,10 +635,10 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
                           e.stopPropagation()
                           openContextMenu(entry, e.clientX, e.clientY)
                         }}
-                        className={`group relative rounded-2xl p-3 flex flex-col items-center text-center transition-colors cursor-pointer ${
+                        className={`group relative rounded-2xl border p-3 flex flex-col items-center text-center transition-colors cursor-pointer ${
                           isSel
-                            ? 'bg-[#172554]/60 ring-1 ring-[#2563eb]'
-                            : 'hover:bg-[#151e32]/70'
+                            ? 'border-[#2563eb] bg-[#172554]/60'
+                            : 'border-transparent hover:bg-[#151e32]/70'
                         }`}
                       >
                         <div className="mb-2.5 flex items-center justify-center h-[72px]">
@@ -655,10 +679,10 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
                           e.stopPropagation()
                           openContextMenu(entry, e.clientX, e.clientY)
                         }}
-                        className={`px-3 py-2 rounded-xl flex items-center justify-between text-xs transition-colors cursor-pointer ${
+                        className={`px-3 py-2 rounded-xl border flex items-center justify-between text-xs transition-colors cursor-pointer ${
                           isSel
-                            ? 'bg-[#172554]/60 ring-1 ring-[#2563eb]'
-                            : 'hover:bg-[#151e32]/70'
+                            ? 'border-[#2563eb] bg-[#172554]/60'
+                            : 'border-transparent hover:bg-[#151e32]/70'
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">

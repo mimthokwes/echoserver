@@ -84,22 +84,19 @@ export function AppIcon({
   const [failed, setFailed] = useState(false)
   const slug = resolveAppIconSlug(name, images)
 
-  const boxSize = size === 'sm' ? 'h-9 w-9 rounded-xl' : 'h-14 w-14 rounded-2xl'
-  const pad = size === 'sm' ? 'p-1.5' : 'p-2.5'
+  const imgSize = size === 'sm' ? 'h-9 w-9' : 'h-[60px] w-[60px]'
+  const boxSize =
+    size === 'sm' ? 'h-9 w-9 rounded-xl' : 'h-[60px] w-[60px] rounded-2xl'
   const fontSize = size === 'sm' ? 'text-sm' : 'text-lg'
 
   if (slug && !failed) {
     return (
-      <div
-        className={`${boxSize} ${pad} bg-white/10 border border-white/15 flex items-center justify-center shadow-lg shrink-0`}
-      >
-        <img
-          src={`/icons/apps/${slug}.svg`}
-          alt={name}
-          onError={() => setFailed(true)}
-          className="h-full w-full object-contain"
-        />
-      </div>
+      <img
+        src={`/icons/apps/${slug}.svg`}
+        alt={name}
+        onError={() => setFailed(true)}
+        className={`${imgSize} object-contain drop-shadow-lg shrink-0`}
+      />
     )
   }
 
