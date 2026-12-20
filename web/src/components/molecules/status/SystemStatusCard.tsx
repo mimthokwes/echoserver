@@ -16,7 +16,7 @@ export function SystemStatusCard({ sys }: SystemStatusCardProps) {
       <div className="flex items-center justify-around py-0.5">
         <CircularGauge
           percent={sys?.cpu_percent ?? 0}
-          color="#10b981"
+          color="#3b82f6"
           label="CPU"
           sublabel={
             sys?.temp_celsius != null
@@ -26,7 +26,7 @@ export function SystemStatusCard({ sys }: SystemStatusCardProps) {
         />
         <CircularGauge
           percent={sys?.ram_percent ?? 0}
-          color="#38bdf8"
+          color="#3b82f6"
           label="RAM"
           sublabel={sys ? `${formatGB(sys.ram_total_bytes)} GB` : '-- GB'}
         />
