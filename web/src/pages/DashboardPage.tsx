@@ -10,6 +10,10 @@ import { SearchBar } from '../components/molecules/SearchBar'
 import { AppsGrid } from '../components/organisms/dashboard/AppsGrid'
 import { DashboardSidebar } from '../components/organisms/dashboard/DashboardSidebar'
 import { DashboardTopBar } from '../components/organisms/dashboard/DashboardTopBar'
+import {
+  MobileBottomNav,
+  type MobileTab,
+} from '../components/organisms/dashboard/MobileBottomNav'
 import { WallpaperModal } from '../components/organisms/dashboard/WallpaperModal'
 import { useApps } from '../hooks/useApps'
 import { useSystemStream } from '../hooks/useSystemStream'
@@ -49,6 +53,7 @@ export function DashboardPage({
   const [wallpaperModalOpen, setWallpaperModalOpen] = useState(false)
   const [bgMenu, setBgMenu] = useState<{ x: number; y: number } | null>(null)
   const [toastError, setToastError] = useState<string | null>(null)
+  const [mobileTab, setMobileTab] = useState<MobileTab>('apps')
   const searchRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -140,14 +145,20 @@ export function DashboardPage({
         onLogout={onLogout}
       />
 
-      <div className="flex-1 min-h-0 px-6 pb-5 pt-1 flex flex-col md:flex-row gap-6 max-w-7xl w-full mx-auto overflow-hidden">
-        <DashboardSidebar
-          sys={sys}
-          appsData={appsData}
-          onOpenStats={() => setStatsOpen(true)}
-        />
+      <div className="flex-1 min-h-0 px-4 md:px-6 pb-24 md:pb-5 pt-2 md:pt-1 flex flex-col md:flex-row gap-6 max-w-7xl w-full mx-auto overflow-y-auto md:overflow-hidden">
+        <div className="hidden md:flex md:shrink-0">
+          <DashboardSidebar
+            sys={sys}
+            appsData={appsData}
+            onOpenStats={() => setStatsOpen(true)}
+          />
+        </div>
 
-        <main className="flex-1 min-w-0 min-h-0 flex flex-col">
+        <main
+          className={`flex-1 min-w-0 min-h-0 flex-col ${
+            mobileTab === 'apps' ? 'flex' : 'hidden md:flex'
+          }`}
+        >
           {settings.show_search_bar && (
             <SearchBar ref={searchRef} value={search} onChange={setSearch} />
           )}
@@ -224,6 +235,7 @@ export function DashboardPage({
           </button>
         </div>
       )}
+      <MobileBottomNav activeTab={mobileTab} onSelectTab={setMobileTab} />
     </div>
   )
 }

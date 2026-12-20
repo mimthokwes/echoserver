@@ -27,8 +27,11 @@ export function DashboardTopBar({
   onLogout,
 }: DashboardTopBarProps) {
   return (
-    <header className="h-14 shrink-0 px-6 flex items-center justify-between gap-4 max-w-7xl w-full mx-auto">
-      <div data-surface="interactive" className="flex items-center gap-2">
+    <header className="h-14 shrink-0 px-4 md:px-6 flex items-center justify-between gap-4 max-w-7xl w-full mx-auto border-b border-[#1e293b]/70 md:border-b-0">
+      <div
+        data-surface="interactive"
+        className="flex items-center gap-2 order-last md:order-first"
+      >
         <SystemSettingsMenu
           settings={settings}
           onSettingsChange={onSettingsChange}
@@ -41,11 +44,14 @@ export function DashboardTopBar({
         />
       </div>
 
-      <div data-surface="interactive" className="flex items-center gap-2.5 shrink-0">
+      <div
+        data-surface="interactive"
+        className="flex items-center gap-2.5 shrink-0 order-first md:order-last"
+      >
         <DockraLogo size={32} />
         <div className="leading-tight">
           <div className="text-sm font-semibold text-slate-50">Dockra</div>
-          <div className="text-[11px] text-slate-400 font-mono">
+          <div className="hidden md:block text-[11px] text-slate-400 font-mono">
             {hostname} · {ip}
           </div>
         </div>
