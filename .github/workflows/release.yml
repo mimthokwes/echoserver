@@ -53,6 +53,12 @@ jobs:
       - uses: mlugg/setup-zig@v2
       - uses: taiki-e/install-action@cargo-zigbuild
 
+      - name: Sync version from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          sed -i "s/^version = \".*\"/version = \"${TAG_VER}\"/" Cargo.toml
+
       - name: Build echoserverd (${{ matrix.target }})
         run: cargo zigbuild --release --target ${{ matrix.target }} -p echoserverd
 

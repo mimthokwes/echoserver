@@ -218,7 +218,7 @@ pub async fn check_update_handler() -> impl IntoResponse {
     {
         let guard = cache.lock().await;
         if let Some((checked_at, cached)) = &*guard
-            && checked_at.elapsed() < std::time::Duration::from_secs(24 * 60 * 60)
+            && checked_at.elapsed() < std::time::Duration::from_secs(60)
         {
             return (StatusCode::OK, Json(cached.clone())).into_response();
         }

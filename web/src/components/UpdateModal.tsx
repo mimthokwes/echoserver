@@ -117,12 +117,12 @@ export function UpdateModal({ info, onClose }: UpdateModalProps) {
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-2 pt-1">
+        <div className="flex items-center justify-end gap-2.5 pt-1">
           <Button
-            variant="ghost"
+            variant="secondary"
             disabled={updating}
             onClick={onClose}
-            className="h-11 md:h-9 px-4 rounded-xl md:rounded-lg text-slate-400 hover:text-slate-200 hover:bg-transparent"
+            className="h-11 md:h-9 px-4 rounded-xl md:rounded-lg"
           >
             Later
           </Button>
