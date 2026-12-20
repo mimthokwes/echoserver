@@ -1,4 +1,4 @@
-import { Download, Film, Folder, HardDrive, Layers, Usb } from 'lucide-react'
+import { Download, Film, Folder, HardDrive, Layers, Usb, X } from 'lucide-react'
 import type { LocationsResponse } from '../../../types/files'
 import { formatGB } from '../../../utils/format'
 
@@ -15,6 +15,8 @@ interface FilesSidebarProps {
   currentPath: string
   onNavigate: (path: string) => void
   onEject: (mountPoint: string) => void
+  mobileOpen?: boolean
+  onMobileClose?: () => void
 }
 
 export function FilesSidebar({
@@ -22,14 +24,28 @@ export function FilesSidebar({
   currentPath,
   onNavigate,
   onEject,
+  mobileOpen = false,
+  onMobileClose,
 }: FilesSidebarProps) {
-  return (
-    <aside className="w-56 shrink-0 border-r border-[#1e293b] p-4 flex flex-col justify-between bg-[#0b1120]">
+  const sidebarBody = (
+    <>
       <div className="flex flex-col gap-5 overflow-y-auto">
         <div>
-          <h3 className="text-base font-bold text-slate-50 px-2.5 mb-3">
-            Files
-          </h3>
+          <div className="flex items-center justify-between px-2.5 mb-3">
+            <h3 className="text-lg md:text-base font-bold text-slate-50">
+              Files
+            </h3>
+            {onMobileClose && (
+              <button
+                type="button"
+                aria-label="Close drawer"
+                onClick={onMobileClose}
+                className="md:hidden h-11 w-11 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-100 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
           <div className="flex flex-col gap-1">
             {(locations?.shortcuts ?? []).map((loc) => {
               const active = currentPath === loc.path
@@ -37,11 +53,14 @@ export function FilesSidebar({
                 <button
                   key={loc.id}
                   type="button"
-                  onClick={() => onNavigate(loc.path)}
-                  className={`px-3 py-2 rounded-xl text-left text-xs flex items-center gap-2.5 transition-colors cursor-pointer ${
+                  onClick={() => {
+                    onNavigate(loc.path)
+                    onMobileClose?.()
+                  }}
+                  className={`min-h-[44px] md:min-h-0 px-3 py-2 rounded-xl text-left text-sm md:text-xs flex items-center gap-3 md:gap-2.5 transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#172554] text-blue-400 font-semibold'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-[#111827]'
+                      : 'text-slate-300 md:text-slate-400 hover:text-slate-200 hover:bg-[#111827]'
                   }`}
                 >
                   <ShortcutIcon id={loc.id} />
@@ -54,28 +73,31 @@ export function FilesSidebar({
 
         {(locations?.externals.length ?? 0) > 0 && (
           <div>
-            <div className="text-[11px] font-semibold text-slate-500 px-2.5 mb-2">
+            <div className="text-xs md:text-[11px] font-semibold text-slate-500 px-2.5 mb-2">
               Location
             </div>
             <div className="flex flex-col gap-1">
               {locations?.externals.map((ext) => (
                 <div
                   key={ext.id}
-                  className="flex items-center justify-between px-3 py-2 rounded-xl text-xs text-slate-300 hover:bg-[#111827]"
+                  className="min-h-[44px] md:min-h-0 flex items-center justify-between px-3 py-2 rounded-xl text-sm md:text-xs text-slate-300 hover:bg-[#111827]"
                 >
                   <button
                     type="button"
-                    onClick={() => onNavigate(ext.path)}
-                    className="flex items-center gap-2 truncate text-left flex-1 cursor-pointer"
+                    onClick={() => {
+                      onNavigate(ext.path)
+                      onMobileClose?.()
+                    }}
+                    className="flex items-center gap-2.5 truncate text-left flex-1 cursor-pointer"
                   >
-                    <Usb className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                    <Usb className="h-4 w-4 md:h-3.5 md:w-3.5 text-slate-400 shrink-0" />
                     <span className="truncate">{ext.label}</span>
                   </button>
                   <button
                     type="button"
                     title="Eject"
                     onClick={() => onEject(ext.path)}
-                    className="text-slate-400 hover:text-slate-100 ml-2 cursor-pointer"
+                    className="h-9 w-9 md:h-auto md:w-auto flex items-center justify-center text-slate-400 hover:text-slate-100 ml-2 cursor-pointer"
                   >
                     ⏏
                   </button>
@@ -91,6 +113,28 @@ export function FilesSidebar({
           ? `${formatGB(locations.used_bytes, 1)} / ${formatGB(locations.total_bytes, 1)} GB used`
           : '--'}
       </div>
-    </aside>
+    </>
+  )
+
+  return (
+    <>
+      <aside className="hidden md:flex w-56 shrink-0 border-r border-[#1e293b] p-4 flex-col justify-between bg-[#0b1120]">
+        {sidebarBody}
+      </aside>
+
+      {mobileOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-50 flex bg-black/65 backdrop-blur-[2px]"
+          onClick={onMobileClose}
+        >
+          <aside
+            onClick={(e) => e.stopPropagation()}
+            className="w-72 h-full border-r border-[#24324a] bg-[#111827] p-4 flex flex-col justify-between shadow-2xl"
+          >
+            {sidebarBody}
+          </aside>
+        </div>
+      )}
+    </>
   )
 }

@@ -246,7 +246,17 @@ export function DashboardPage({
           </button>
         </div>
       )}
-      <MobileBottomNav activeTab={mobileTab} onSelectTab={setMobileTab} />
+      <MobileBottomNav
+        activeTab={filesOpen ? 'files' : mobileTab}
+        onSelectTab={(tab) => {
+          if (tab === 'files') {
+            setFilesOpen(true)
+          } else {
+            setFilesOpen(false)
+            setMobileTab(tab)
+          }
+        }}
+      />
     </div>
   )
 }

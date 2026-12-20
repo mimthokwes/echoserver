@@ -54,6 +54,7 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
   const [copiedToast, setCopiedToast] = useState(false)
   const [previewImage, setPreviewImage] = useState<FileEntry | null>(null)
   const [editingFile, setEditingFile] = useState<FileEntry | null>(null)
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
   const uploadRef = useRef<HTMLInputElement>(null)
   const folderUploadRef = useRef<HTMLInputElement>(null)
 
@@ -64,6 +65,8 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
         if (contextMenu || emptyMenu) {
           setContextMenu(null)
           setEmptyMenu(null)
+        } else if (mobileDrawerOpen) {
+          setMobileDrawerOpen(false)
         } else {
           onClose()
         }
@@ -143,6 +146,8 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
             currentPath={currentPath}
             onNavigate={loadDir}
             onEject={ejectExternal}
+            mobileOpen={mobileDrawerOpen}
+            onMobileClose={() => setMobileDrawerOpen(false)}
           />
 
           <div className="flex-1 flex flex-col min-w-0">
@@ -172,10 +177,11 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
               onToggleView={() =>
                 setViewMode((v) => (v === 'grid' ? 'list' : 'grid'))
               }
+              onOpenDrawer={() => setMobileDrawerOpen(true)}
               onClose={onClose}
             />
 
-            <div className="px-7 pb-3 flex items-center justify-between text-xs text-slate-400">
+            <div className="px-4 md:px-7 pb-3 flex items-center justify-between text-xs text-slate-400">
               <span>Total {entries.length} items</span>
               {copiedToast && (
                 <span className="text-emerald-400 font-medium">

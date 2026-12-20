@@ -28,7 +28,7 @@ export function FilesView({
         e.preventDefault()
         onEmptyContextMenu(e)
       }}
-      className="flex-1 overflow-y-auto px-7 pt-1 pb-6"
+      className="flex-1 overflow-y-auto px-4 md:px-7 pt-1 pb-6"
     >
       {viewMode === 'grid' ? (
         <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
