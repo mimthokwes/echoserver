@@ -147,7 +147,7 @@ export function DashboardPage({
       style={bgStyle}
       onClick={() => bgMenu && setBgMenu(null)}
       onContextMenu={handleEmptyContextMenu}
-      className="h-screen overflow-hidden bg-[#090d16] text-slate-100 flex flex-col"
+      className="h-dvh overflow-hidden overscroll-none bg-[#090d16] text-slate-100 flex flex-col"
     >
       <DashboardTopBar
         hostname={hostname}
@@ -161,7 +161,7 @@ export function DashboardPage({
         onUpdateAvailable={setUpdateInfo}
       />
 
-      <div className="flex-1 min-h-0 px-4 md:px-6 pb-24 md:pb-5 pt-2 md:pt-1 flex flex-col md:flex-row gap-6 max-w-7xl w-full mx-auto overflow-y-auto md:overflow-hidden">
+      <div className="flex-1 min-h-0 px-4 md:px-6 pb-24 md:pb-5 pt-2 md:pt-1 flex flex-col md:flex-row gap-6 max-w-7xl w-full mx-auto overflow-y-auto overscroll-contain md:overflow-hidden">
         <div className="hidden md:flex md:shrink-0">
           <DashboardSidebar
             sys={sys}

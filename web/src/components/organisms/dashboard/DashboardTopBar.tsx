@@ -33,7 +33,7 @@ export function DashboardTopBar({
     <header className="h-14 shrink-0 px-4 md:px-6 flex items-center justify-between gap-4 max-w-7xl w-full mx-auto border-b border-[#1e293b]/70 md:border-b-0">
       <div
         data-surface="interactive"
-        className="flex items-center gap-2 order-last md:order-first"
+        className="hidden md:flex items-center gap-2 order-last md:order-first"
       >
         <SystemSettingsMenu
           settings={settings}

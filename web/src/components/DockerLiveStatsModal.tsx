@@ -38,7 +38,7 @@ export function DockerLiveStatsModal({
 }: DockerLiveStatsModalProps) {
   const [rows, setRows] = useState<ContainerStatRow[]>([])
   const [filter, setFilter] = useState('')
-  const [sortBy, setSortBy] = useState<'mem' | 'cpu' | 'name'>('cpu')
+  const [sortBy, setSortBy] = useState<'mem' | 'cpu' | 'name'>('name')
   const [statusSeg, setStatusSeg] = useState<'all' | 'high' | 'normal'>('all')
   const [paused, setPaused] = useState(false)
 

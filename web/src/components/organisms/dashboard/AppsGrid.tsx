@@ -39,7 +39,7 @@ export function AppsGrid({
         </button>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+      <div className="md:flex-1 md:min-h-0 md:overflow-y-auto pr-1">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 content-start pb-2">
           {showFilesCard && <FilesAppCard onClick={onOpenFiles} />}
 
