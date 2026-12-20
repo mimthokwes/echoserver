@@ -11,7 +11,10 @@ export function DockerSummaryCard({
   onOpenStats,
 }: DockerSummaryCardProps) {
   return (
-    <div className="rounded-2xl border border-white/15 bg-[#182234]/40 backdrop-blur-[4px] px-4 py-3.5 flex items-center justify-between">
+    <div
+      data-surface="interactive"
+      className="rounded-2xl border border-white/15 bg-[#182234]/40 backdrop-blur-[4px] px-4 py-3.5 flex items-center justify-between"
+    >
       <div>
         <div className="text-xs font-semibold text-slate-100">Docker</div>
         <div className="text-[11px] text-slate-300/80 mt-0.5">

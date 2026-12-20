@@ -9,7 +9,10 @@ interface SystemStatusCardProps {
 
 export function SystemStatusCard({ sys }: SystemStatusCardProps) {
   return (
-    <div className="rounded-2xl border border-white/15 bg-[#182234]/40 backdrop-blur-[4px] px-4 py-3.5">
+    <div
+      data-surface="interactive"
+      className="rounded-2xl border border-white/15 bg-[#182234]/40 backdrop-blur-[4px] px-4 py-3.5"
+    >
       <div className="text-xs font-semibold text-slate-100 mb-2.5">
         System Status
       </div>

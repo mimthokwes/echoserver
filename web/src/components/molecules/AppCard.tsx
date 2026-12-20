@@ -19,6 +19,7 @@ export function AppCard({
 }: AppCardProps) {
   return (
     <div
+      data-surface="interactive"
       onClick={() => {
         if (app.url_port) {
           window.open(`http://${hostIp}:${app.url_port}`, '_blank', 'noopener')

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { Image as ImageIcon } from 'lucide-react'
 import { apiFetch } from '../api/client'
 import { AddAppModal } from '../components/AddAppModal'
 import { DockerLiveStatsModal } from '../components/DockerLiveStatsModal'
@@ -9,6 +10,7 @@ import { SearchBar } from '../components/molecules/SearchBar'
 import { AppsGrid } from '../components/organisms/dashboard/AppsGrid'
 import { DashboardSidebar } from '../components/organisms/dashboard/DashboardSidebar'
 import { DashboardTopBar } from '../components/organisms/dashboard/DashboardTopBar'
+import { WallpaperModal } from '../components/organisms/dashboard/WallpaperModal'
 import { useApps } from '../hooks/useApps'
 import { useSystemStream } from '../hooks/useSystemStream'
 import type { AppSummary } from '../types/app'
@@ -44,6 +46,8 @@ export function DashboardPage({
   const [addAppOpen, setAddAppOpen] = useState(false)
   const [statsOpen, setStatsOpen] = useState(false)
   const [filesOpen, setFilesOpen] = useState(false)
+  const [wallpaperModalOpen, setWallpaperModalOpen] = useState(false)
+  const [bgMenu, setBgMenu] = useState<{ x: number; y: number } | null>(null)
   const [toastError, setToastError] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
 
@@ -83,9 +87,51 @@ export function DashboardPage({
       }
     : undefined
 
+  useEffect(() => {
+    if (!bgMenu) return
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setBgMenu(null)
+    }
+    window.addEventListener('keydown', onEsc)
+    return () => window.removeEventListener('keydown', onEsc)
+  }, [bgMenu])
+
+  function handleEmptySurfaceAction(e: MouseEvent<HTMLDivElement>) {
+    if (
+      managedApp ||
+      addAppOpen ||
+      statsOpen ||
+      filesOpen ||
+      wallpaperModalOpen
+    ) {
+      return
+    }
+    const el = e.target as HTMLElement
+    if (
+      el.closest(
+        '[data-surface="interactive"], button, a, input, select, textarea, [role="dialog"]',
+      )
+    ) {
+      setBgMenu(null)
+      return
+    }
+    if (e.type === 'contextmenu') {
+      e.preventDefault()
+    } else if (bgMenu) {
+      setBgMenu(null)
+      return
+    }
+    setBgMenu({
+      x: Math.min(e.clientX, Math.max(12, window.innerWidth - 190)),
+      y: Math.min(e.clientY, Math.max(12, window.innerHeight - 64)),
+    })
+  }
+
   return (
     <div
       style={bgStyle}
+      onClick={handleEmptySurfaceAction}
+      onContextMenu={handleEmptySurfaceAction}
       className="h-screen overflow-hidden bg-[#090d16] text-slate-100 flex flex-col"
     >
       <DashboardTopBar
@@ -156,6 +202,33 @@ export function DashboardPage({
         open={filesOpen}
         onClose={() => setFilesOpen(false)}
       />
+      <WallpaperModal
+        open={wallpaperModalOpen}
+        settings={settings}
+        onClose={() => setWallpaperModalOpen(false)}
+        onSettingsChange={setSettings}
+        onWallpaperUpdated={() => setWallpaperRev((r) => r + 1)}
+      />
+
+      {bgMenu && (
+        <div
+          data-surface="interactive"
+          style={{ left: bgMenu.x, top: bgMenu.y }}
+          className="fixed z-40 w-44 rounded-xl border border-[#24324a] bg-[#111827]/95 backdrop-blur-md py-1.5 shadow-2xl text-xs"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setBgMenu(null)
+              setWallpaperModalOpen(true)
+            }}
+            className="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-[#151e32] flex items-center gap-2.5 cursor-pointer"
+          >
+            <ImageIcon className="h-3.5 w-3.5 text-blue-400" />
+            Change Wallpaper
+          </button>
+        </div>
+      )}
     </div>
   )
 }

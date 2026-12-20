@@ -28,7 +28,7 @@ export function DashboardTopBar({
 }: DashboardTopBarProps) {
   return (
     <header className="h-14 shrink-0 px-6 flex items-center justify-between gap-4 max-w-7xl w-full mx-auto">
-      <div className="flex items-center gap-2">
+      <div data-surface="interactive" className="flex items-center gap-2">
         <SystemSettingsMenu
           settings={settings}
           onSettingsChange={onSettingsChange}
@@ -41,7 +41,7 @@ export function DashboardTopBar({
         />
       </div>
 
-      <div className="flex items-center gap-2.5 shrink-0">
+      <div data-surface="interactive" className="flex items-center gap-2.5 shrink-0">
         <DockraLogo size={32} />
         <div className="leading-tight">
           <div className="text-sm font-semibold text-slate-50">Dockra</div>

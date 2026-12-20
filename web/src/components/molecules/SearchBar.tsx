@@ -11,7 +11,7 @@ interface SearchBarProps {
 export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(
   ({ value, onChange, placeholder = 'Search...', shortcutHint = '⌘K' }, ref) => {
     return (
-      <div className="relative w-full shrink-0 mb-5">
+      <div data-surface="interactive" className="relative w-full shrink-0 mb-5">
         <Search className="h-4 w-4 text-slate-300/80 absolute left-4 top-1/2 -translate-y-1/2" />
         <input
           ref={ref}
