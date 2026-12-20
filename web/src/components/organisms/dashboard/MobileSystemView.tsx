@@ -13,6 +13,17 @@ interface MobileSystemViewProps {
   onRefresh: () => void
 }
 
+const RAM_BAR_STEPS = [10, 13, 16, 19, 22, 25, 28]
+const RAM_BAR_COLORS = [
+  'bg-[#1e3a8a]',
+  'bg-[#1e3a8a]',
+  'bg-[#1d4ed8]',
+  'bg-[#2563eb]',
+  'bg-[#2563eb]',
+  'bg-[#3b82f6]',
+  'bg-[#60a5fa]',
+]
+
 export function MobileSystemView({
   hostname,
   sys,
@@ -21,24 +32,6 @@ export function MobileSystemView({
   onRefresh,
 }: MobileSystemViewProps) {
   const [now, setNow] = useState(() => new Date())
-  const [ramHistory, setRamHistory] = useState<number[]>(() => {
-    const base = Math.round(sys?.ram_percent ?? 0)
-    return [
-      Math.max(12, base - 16),
-      Math.max(14, base - 10),
-      Math.max(14, base - 12),
-      Math.max(16, base - 6),
-      Math.max(16, base - 8),
-      Math.max(18, base - 3),
-      Math.max(10, base),
-    ]
-  })
-
-  useEffect(() => {
-    if (sys?.ram_percent === undefined) return
-    const next = Math.round(sys.ram_percent)
-    setRamHistory((prev) => [...prev.slice(1), next])
-  }, [sys?.ram_percent])
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 15_000)
@@ -146,21 +139,18 @@ export function MobileSystemView({
             </span>
           </div>
           <div className="flex items-end gap-1.5 h-7">
-            {ramHistory.map((pct, i) => {
-              const barHeight = Math.max(8, Math.min(28, Math.round((pct / 100) * 28)))
-              const colorClass =
-                i < 2
-                  ? 'bg-[#1e3a8a]'
-                  : i < 4
-                    ? 'bg-[#1d4ed8]'
-                    : i < 6
-                      ? 'bg-[#2563eb]'
-                      : 'bg-[#60a5fa]'
+            {RAM_BAR_STEPS.map((barHeight, i) => {
+              const activeBars = Math.max(1, Math.round((ramPercent / 100) * 7))
+              const active = i < activeBars
               return (
                 <span
                   key={i}
                   style={{ height: `${barHeight}px` }}
-                  className={`w-2 rounded-[3px] transition-all duration-300 ${colorClass}`}
+                  className={`w-2 rounded-[3px] transition-colors duration-300 ${
+                    active
+                      ? RAM_BAR_COLORS[i]
+                      : 'bg-[#0f172a] border border-[#24324a]'
+                  }`}
                 />
               )
             })}
