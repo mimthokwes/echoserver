@@ -103,7 +103,7 @@ pub async fn locations_handler(State(state): State<AppState>) -> impl IntoRespon
     let data = canonical_data_dir(&state);
     let data_str = data.to_string_lossy().to_string();
 
-    let shortcuts = vec![
+    let mut shortcuts = vec![
         FileLocation {
             id: "root".into(),
             label: "Root (/)".into(),
@@ -118,28 +118,8 @@ pub async fn locations_handler(State(state): State<AppState>) -> impl IntoRespon
             kind: "shortcut",
             size_label: None,
         },
-        FileLocation {
-            id: "stacks".into(),
-            label: "Stacks".into(),
-            path: data.join("Stacks").to_string_lossy().to_string(),
-            kind: "shortcut",
-            size_label: None,
-        },
-        FileLocation {
-            id: "downloads".into(),
-            label: "Downloads".into(),
-            path: data.join("Downloads").to_string_lossy().to_string(),
-            kind: "shortcut",
-            size_label: None,
-        },
-        FileLocation {
-            id: "media".into(),
-            label: "Media".into(),
-            path: data.join("Media").to_string_lossy().to_string(),
-            kind: "shortcut",
-            size_label: None,
-        },
     ];
+    shortcuts.extend(data_dir_shortcuts(&data));
 
     let disks = Disks::new_with_refreshed_list();
     let labels = device_label_map();
@@ -207,5 +187,64 @@ pub async fn eject_handler(Json(body): Json<EjectRequest>) -> Response {
             String::from_utf8_lossy(&o.stderr).trim().to_string(),
         ),
         Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+fn data_dir_shortcuts(data: &Path) -> Vec<FileLocation> {
+    let mut dirs: Vec<(String, PathBuf)> = std::fs::read_dir(data)
+        .ok()
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let file_type = entry.file_type().ok()?;
+            if !file_type.is_dir() {
+                return None;
+            }
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.starts_with('.') {
+                return None;
+            }
+            Some((name, entry.path()))
+        })
+        .collect();
+
+    dirs.sort_by(|(a, _), (b, _)| a.to_lowercase().cmp(&b.to_lowercase()));
+
+    dirs.into_iter()
+        .map(|(name, path)| FileLocation {
+            id: name.to_lowercase(),
+            label: name,
+            path: path.to_string_lossy().to_string(),
+            kind: "shortcut",
+            size_label: None,
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::data_dir_shortcuts;
+
+    #[test]
+    fn lists_visible_subdirs_sorted_excluding_hidden_and_files() {
+        let base = std::env::temp_dir().join(format!(
+            "echoserver-locations-test-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(base.join(".echoserver")).unwrap();
+        std::fs::create_dir_all(base.join("Stacks")).unwrap();
+        std::fs::create_dir_all(base.join("AppData")).unwrap();
+        std::fs::create_dir_all(base.join("Gallery")).unwrap();
+        std::fs::write(base.join("readme.txt"), b"hi").unwrap();
+
+        let shortcuts = data_dir_shortcuts(&base);
+        let labels: Vec<&str> = shortcuts.iter().map(|s| s.label.as_str()).collect();
+        let ids: Vec<&str> = shortcuts.iter().map(|s| s.id.as_str()).collect();
+
+        assert_eq!(labels, vec!["AppData", "Gallery", "Stacks"]);
+        assert_eq!(ids, vec!["appdata", "gallery", "stacks"]);
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
