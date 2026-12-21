@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, Check, RefreshCw } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, Power, RefreshCw } from 'lucide-react'
 import type { AppsListResponse } from '../../../types/app'
 import type { SystemStatus } from '../../../types/system'
 import { formatBytesPerSec, formatGB, formatUptime } from '../../../utils/format'
@@ -60,7 +60,7 @@ export function MobileSystemView({
   const storageTotalGb = sys?.storage ? formatGB(sys.storage.total_bytes, 0) : '--'
   const storageHealthy = sys?.storage?.healthy !== false
 
-  const apps = appsData?.apps ?? []
+  const containers = appsData?.containers ?? []
 
   return (
     <div className="md:hidden flex flex-col gap-3">
@@ -201,49 +201,50 @@ export function MobileSystemView({
           </span>
         </div>
 
-        {apps.length === 0 ? (
+        {containers.length === 0 ? (
           <div className="rounded-xl border border-[#24324a] bg-[#151e32]/60 px-4 py-5 text-center text-xs text-slate-400">
-            No Docker apps installed yet.
+            No Docker containers found.
           </div>
         ) : (
-          apps.map((app) => {
-            const allUp = app.total_count > 0 && app.running_count === app.total_count
-            return (
-              <button
-                key={app.id}
-                type="button"
-                onClick={onOpenStats}
-                className="w-full min-h-[58px] rounded-xl border border-[#24324a] bg-[#151e32]/85 hover:bg-[#1a253d] px-3 py-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer"
-              >
-                <AppIcon
-                  name={app.name}
-                  iconUrl={app.icon_url}
-                  images={app.images}
-                  initials={app.initials}
-                  color={app.color}
-                  size="sm"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-semibold text-slate-100 truncate">
-                    {app.name}
-                  </div>
-                  <div className="text-[11px] font-mono text-slate-400 truncate">
-                    {app.running_count}/{app.total_count} up
-                    {app.url_port ? ` · :${app.url_port}` : ''}
-                  </div>
+          containers.map((container) => (
+            <button
+              key={container.id}
+              type="button"
+              onClick={onOpenStats}
+              className="w-full min-h-[58px] rounded-xl border border-[#24324a] bg-[#151e32]/85 hover:bg-[#1a253d] px-3 py-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer"
+            >
+              <AppIcon
+                name={container.name}
+                images={container.image ? [container.image] : []}
+                size="sm"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold text-slate-100 truncate">
+                  {container.name}
                 </div>
-                <span
-                  className={`h-6 w-6 shrink-0 rounded-full flex items-center justify-center ${
-                    allUp
-                      ? 'bg-emerald-500 text-emerald-950'
-                      : 'bg-amber-500/20 text-amber-300'
-                  }`}
-                >
+                <div className="text-[11px] font-mono text-slate-400 truncate">
+                  {container.state}
+                  {container.port ? ` · :${container.port}` : ''}
+                  {container.app_id && container.app_id !== container.name
+                    ? ` · ${container.app_id}`
+                    : ''}
+                </div>
+              </div>
+              <span
+                className={`h-6 w-6 shrink-0 rounded-full flex items-center justify-center ${
+                  container.running
+                    ? 'bg-emerald-500 text-emerald-950'
+                    : 'bg-amber-500/20 text-amber-300'
+                }`}
+              >
+                {container.running ? (
                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
-              </button>
-            )
-          })
+                ) : (
+                  <Power className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+              </span>
+            </button>
+          ))
         )}
       </section>
     </div>

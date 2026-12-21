@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
 import type { AppSummary } from '../../../types/app'
 import { AppCard } from '../../molecules/AppCard'
@@ -24,6 +25,26 @@ export function AppsGrid({
   onManageApp,
   onError,
 }: AppsGridProps) {
+  const [activeAppId, setActiveAppId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!activeAppId) return
+    const onOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target?.closest('[data-app-card], [data-app-menu-sheet]')) return
+      setActiveAppId(null)
+    }
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActiveAppId(null)
+    }
+    document.addEventListener('mousedown', onOutside)
+    window.addEventListener('keydown', onEsc)
+    return () => {
+      document.removeEventListener('mousedown', onOutside)
+      window.removeEventListener('keydown', onEsc)
+    }
+  }, [activeAppId])
+
   return (
     <>
       <div className="shrink-0 flex items-center justify-between mb-3.5">
@@ -48,6 +69,10 @@ export function AppsGrid({
               key={app.id}
               app={app}
               hostIp={hostIp}
+              isSelected={activeAppId === app.id}
+              onSelect={() =>
+                setActiveAppId((prev) => (prev === app.id ? null : app.id))
+              }
               onActionComplete={onActionComplete}
               onManage={onManageApp}
               onError={onError}

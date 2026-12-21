@@ -14,9 +14,21 @@ pub struct AppSummary {
     pub images: Vec<String>,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct ContainerSummary {
+    pub id: String,
+    pub name: String,
+    pub app_id: String,
+    pub image: String,
+    pub state: String,
+    pub running: bool,
+    pub port: Option<u16>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct AppsListResponse {
     pub apps: Vec<AppSummary>,
+    pub containers: Vec<ContainerSummary>,
     pub total_apps: usize,
     pub running_containers: usize,
     pub total_containers: usize,

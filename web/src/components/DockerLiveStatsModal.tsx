@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowUpDown, Pause, Play, Search, X } from 'lucide-react'
+import { connectResilientWebSocket } from '../utils/resilientWebSocket'
 import { Badge, Modal } from './ui'
 
 interface ContainerStatRow {
@@ -41,31 +42,23 @@ export function DockerLiveStatsModal({
   const [sortBy, setSortBy] = useState<'mem' | 'cpu' | 'name'>('name')
   const [statusSeg, setStatusSeg] = useState<'all' | 'high' | 'normal'>('all')
   const [paused, setPaused] = useState(false)
+  const pausedRef = useRef(false)
+  pausedRef.current = paused
 
   useEffect(() => {
     if (!open) return
-    let disposed = false
-    let ws: WebSocket | null = null
-    const timer = window.setTimeout(() => {
-      if (disposed) return
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-      ws = new WebSocket(`${proto}//${window.location.host}/ws/docker/stats`)
-      ws.onmessage = (evt) => {
-        if (paused) return
+    return connectResilientWebSocket({
+      path: '/ws/docker/stats',
+      onMessage: (data) => {
+        if (pausedRef.current) return
         try {
-          setRows(JSON.parse(evt.data))
+          setRows(JSON.parse(data))
         } catch {
           // ignore invalid json
         }
-      }
-    }, 60)
-
-    return () => {
-      disposed = true
-      window.clearTimeout(timer)
-      ws?.close()
-    }
-  }, [open, paused])
+      },
+    })
+  }, [open])
 
   const highCount = useMemo(
     () => rows.filter((r) => r.cpu_percent >= 15 || r.mem_percent >= 60).length,

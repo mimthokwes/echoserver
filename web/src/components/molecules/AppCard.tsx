@@ -5,6 +5,8 @@ import { AppIcon } from '../AppIcon'
 interface AppCardProps {
   app: AppSummary
   hostIp: string
+  isSelected: boolean
+  onSelect: () => void
   onActionComplete: () => void
   onManage: (app: AppSummary) => void
   onError: (msg: string) => void
@@ -13,35 +15,64 @@ interface AppCardProps {
 export function AppCard({
   app,
   hostIp,
+  isSelected,
+  onSelect,
   onActionComplete,
   onManage,
   onError,
 }: AppCardProps) {
+  function handleOpenApp(e: React.MouseEvent) {
+    e.stopPropagation()
+    if (app.url_port) {
+      window.open(`http://${hostIp}:${app.url_port}`, '_blank', 'noopener')
+    }
+  }
+
   return (
     <div
       data-surface="interactive"
-      onClick={() => {
-        if (app.url_port) {
-          window.open(`http://${hostIp}:${app.url_port}`, '_blank', 'noopener')
-        }
-      }}
-      className="group relative rounded-2xl border border-white/15 bg-[#1e293b]/35 backdrop-blur-[4px] hover:border-white/25 hover:bg-[#1e293b]/50 p-4 md:p-6 flex flex-col items-center justify-center min-h-[184px] sm:min-h-[196px] md:min-h-[200px] transition-colors cursor-pointer"
+      data-app-card={app.id}
+      onClick={onSelect}
+      className={`group relative rounded-2xl border backdrop-blur-[4px] p-4 md:p-6 flex flex-col items-center justify-center min-h-[184px] sm:min-h-[196px] md:min-h-[200px] transition-colors ${
+        isSelected
+          ? 'z-30 border-white/30 bg-[#1e293b]/55'
+          : 'border-white/15 bg-[#1e293b]/35 hover:border-white/25 hover:bg-[#1e293b]/50'
+      }`}
     >
       <AppCardMenu
         app={app}
         hostIp={hostIp}
+        visible={isSelected}
         onActionComplete={onActionComplete}
         onManage={onManage}
         onError={onError}
       />
 
-      <AppIcon
-        name={app.name}
-        iconUrl={app.icon_url}
-        images={app.images}
-        initials={app.initials}
-        color={app.color}
-      />
+      {app.url_port ? (
+        <button
+          type="button"
+          onClick={handleOpenApp}
+          title={`Open ${app.name} (:${app.url_port})`}
+          aria-label={`Open ${app.name}`}
+          className="rounded-2xl p-1.5 -m-1.5 transition-transform hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70 cursor-pointer"
+        >
+          <AppIcon
+            name={app.name}
+            iconUrl={app.icon_url}
+            images={app.images}
+            initials={app.initials}
+            color={app.color}
+          />
+        </button>
+      ) : (
+        <AppIcon
+          name={app.name}
+          iconUrl={app.icon_url}
+          images={app.images}
+          initials={app.initials}
+          color={app.color}
+        />
+      )}
 
       {app.total_count > 0 && (
         <span

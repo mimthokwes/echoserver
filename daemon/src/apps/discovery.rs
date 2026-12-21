@@ -5,7 +5,7 @@ use bollard::{Docker, container::ListContainersOptions};
 
 use crate::AppState;
 
-use super::models::{AppSummary, AppsListResponse};
+use super::models::{AppSummary, AppsListResponse, ContainerSummary};
 
 const PALETTE: [&str; 6] = [
     "#2563EB", // blue
@@ -39,6 +39,7 @@ fn make_initials(name: &str) -> String {
 pub async fn list_apps_handler(State(state): State<AppState>) -> impl IntoResponse {
     let stacks_dir = state.config.resolved_stacks_dir();
     let mut grouped: BTreeMap<String, AppSummary> = BTreeMap::new();
+    let mut containers_list: Vec<ContainerSummary> = Vec::new();
     let mut docker_available = false;
     let mut total_containers = 0usize;
     let mut running_containers = 0usize;
@@ -109,21 +110,33 @@ pub async fn list_apps_handler(State(state): State<AppState>) -> impl IntoRespon
             }
 
             let labels = c.labels.as_ref();
+            let container_name = c
+                .names
+                .as_ref()
+                .and_then(|n| n.first())
+                .map(|s| s.trim_start_matches('/').to_string())
+                .unwrap_or_else(|| "container".to_string());
             let project = labels
                 .and_then(|l| l.get("com.docker.compose.project"))
                 .cloned()
-                .unwrap_or_else(|| {
-                    c.names
-                        .as_ref()
-                        .and_then(|n| n.first())
-                        .map(|s| s.trim_start_matches('/').to_string())
-                        .unwrap_or_else(|| "container".to_string())
-                });
+                .unwrap_or_else(|| container_name.clone());
 
             let port = c
                 .ports
                 .as_ref()
                 .and_then(|ports| ports.iter().find_map(|p| p.public_port));
+
+            let image = c.image.clone().unwrap_or_default();
+            let state_str = c.state.clone().unwrap_or_else(|| "unknown".to_string());
+            containers_list.push(ContainerSummary {
+                id: c.id.clone().unwrap_or_else(|| container_name.clone()),
+                name: container_name,
+                app_id: project.clone(),
+                image: image.clone(),
+                state: state_str,
+                running: is_running,
+                port,
+            });
 
             let entry = grouped.entry(project.clone()).or_insert_with(|| AppSummary {
                 id: project.clone(),
@@ -172,8 +185,11 @@ pub async fn list_apps_handler(State(state): State<AppState>) -> impl IntoRespon
         .collect();
     let total_apps = apps.len();
 
+    containers_list.sort_by(|a, b| b.running.cmp(&a.running).then_with(|| a.name.cmp(&b.name)));
+
     Json(AppsListResponse {
         apps,
+        containers: containers_list,
         total_apps,
         running_containers,
         total_containers,

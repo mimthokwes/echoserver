@@ -11,8 +11,19 @@ export interface AppSummary {
   images?: string[]
 }
 
+export interface ContainerSummary {
+  id: string
+  name: string
+  app_id: string
+  image: string
+  state: string
+  running: boolean
+  port: number | null
+}
+
 export interface AppsListResponse {
   apps: AppSummary[]
+  containers?: ContainerSummary[]
   total_apps: number
   running_containers: number
   total_containers: number
