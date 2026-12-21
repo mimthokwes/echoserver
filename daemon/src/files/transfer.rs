@@ -120,8 +120,9 @@ pub async fn preview_handler(
     }
 
     let is_thumb = matches!(query.thumb.as_deref(), Some("1" | "true"));
-    if is_thumb && mime != "image/svg+xml" {
-        return serve_thumbnail(&state, &file_path).await;
+    let thumbs_dir = state.config.resolved_state_dir().join("thumbs");
+    if is_thumb && mime != "image/svg+xml" && !is_inside_thumbs_dir(&thumbs_dir, &file_path) {
+        return serve_thumbnail(&thumbs_dir, &file_path).await;
     }
 
     let Ok(bytes) = tokio::fs::read(&file_path).await else {
@@ -139,9 +140,8 @@ pub async fn preview_handler(
         .into_response()
 }
 
-async fn serve_thumbnail(state: &AppState, file_path: &Path) -> Response {
-    let thumbs_dir = state.config.resolved_state_dir().join("thumbs");
-    let cache_path = build_thumb_cache_path(&thumbs_dir, file_path);
+async fn serve_thumbnail(thumbs_dir: &Path, file_path: &Path) -> Response {
+    let cache_path = build_thumb_cache_path(thumbs_dir, file_path);
 
     if let Some(ref cp) = cache_path
         && let Ok(bytes) = tokio::fs::read(cp).await
@@ -178,7 +178,7 @@ async fn serve_thumbnail(state: &AppState, file_path: &Path) -> Response {
 
     let src = file_path.to_path_buf();
     let cp_clone = cache_path.clone();
-    let thumbs_clone = thumbs_dir.clone();
+    let thumbs_clone = thumbs_dir.to_path_buf();
 
     let res = tokio::task::spawn_blocking(move || -> Result<Vec<u8>, String> {
         let img = ImageReader::open(&src)
@@ -255,5 +255,40 @@ fn prune_thumb_cache(thumbs_dir: &Path, high_water: usize, target: usize) {
     let to_remove = items.len().saturating_sub(target);
     for (_, path) in items.into_iter().take(to_remove) {
         let _ = std::fs::remove_file(path);
+    }
+}
+
+fn is_inside_thumbs_dir(thumbs_dir: &Path, file_path: &Path) -> bool {
+    let thumbs_canon =
+        std::fs::canonicalize(thumbs_dir).unwrap_or_else(|_| thumbs_dir.to_path_buf());
+    let file_canon =
+        std::fs::canonicalize(file_path).unwrap_or_else(|_| file_path.to_path_buf());
+    file_canon.starts_with(&thumbs_canon)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_inside_thumbs_dir;
+
+    #[test]
+    fn detects_files_inside_thumbs_dir() {
+        let base = std::env::temp_dir().join(format!(
+            "echoserver-thumbs-test-{}",
+            std::process::id()
+        ));
+        let thumbs_dir = base.join(".echoserver").join("thumbs");
+        let other_dir = base.join("photos");
+        std::fs::create_dir_all(&thumbs_dir).unwrap();
+        std::fs::create_dir_all(&other_dir).unwrap();
+
+        let thumb_file = thumbs_dir.join("abc123.jpg");
+        let photo_file = other_dir.join("pic.jpg");
+        std::fs::write(&thumb_file, b"thumb").unwrap();
+        std::fs::write(&photo_file, b"photo").unwrap();
+
+        assert!(is_inside_thumbs_dir(&thumbs_dir, &thumb_file));
+        assert!(!is_inside_thumbs_dir(&thumbs_dir, &photo_file));
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
