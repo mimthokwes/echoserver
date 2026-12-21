@@ -135,7 +135,7 @@ export function AppCardMenu({
         aria-label={`Actions for ${app.name}`}
         aria-expanded={open}
         onClick={toggleMenu}
-        className={`h-10 w-10 md:h-7 md:w-7 rounded-xl md:rounded-lg border border-white/15 md:border-[#24324a] bg-[#0f172a]/90 md:bg-[#0f172a] hover:bg-[#1e293b] flex items-center justify-center text-slate-200 md:text-slate-300 shadow-lg md:shadow-none transition-opacity cursor-pointer ${
+        className={`h-10 w-10 md:h-7 md:w-7 flex items-center justify-center text-slate-300 hover:text-white transition-opacity cursor-pointer ${
           showTrigger
             ? 'opacity-100 pointer-events-auto'
             : 'opacity-0 pointer-events-none md:group-hover:opacity-100 md:group-hover:pointer-events-auto'
