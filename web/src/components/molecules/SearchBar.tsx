@@ -19,7 +19,7 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="h-12 md:h-11 w-full rounded-xl border border-white/15 bg-[#182234]/40 backdrop-blur-[4px] pl-11 pr-4 md:pr-14 text-sm text-slate-100 placeholder:text-slate-300/70 focus:border-[#3b82f6] focus:outline-none"
+          className="h-12 md:h-11 w-full rounded-xl border border-white/15 bg-[#182234]/40 glass-blur pl-11 pr-4 md:pr-14 text-sm text-slate-100 placeholder:text-slate-300/70 focus:border-[#3b82f6] focus:outline-none"
         />
         {shortcutHint && (
           <kbd className="hidden md:inline-block absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 font-mono">

@@ -12,6 +12,15 @@
   --color-dockra-danger: #ef4444;
 }
 
+:root {
+  --card-blur: 4px;
+}
+
+.glass-blur {
+  -webkit-backdrop-filter: blur(var(--card-blur, 4px));
+  backdrop-filter: blur(var(--card-blur, 4px));
+}
+
 @layer base {
   body {
     background-color: var(--color-dockra-bg);

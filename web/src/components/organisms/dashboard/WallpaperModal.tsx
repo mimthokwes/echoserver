@@ -25,7 +25,7 @@ export function WallpaperModal({
   onWallpaperUpdated,
 }: WallpaperModalProps) {
   const [selectedPreset, setSelectedPreset] = useState<WallpaperPreset>(
-    settings.wallpaper_preset ?? (settings.has_wallpaper ? 'custom' : 'wallpaper1'),
+    settings.wallpaper_preset ?? (settings.has_wallpaper ? 'custom' : 'wallpaper0'),
   )
   const [opacity, setOpacity] = useState<number>(settings.wallpaper_opacity)
   const [customRev, setCustomRev] = useState(() => Date.now())
@@ -37,7 +37,7 @@ export function WallpaperModal({
   useEffect(() => {
     if (!open) return
     setSelectedPreset(
-      settings.wallpaper_preset ?? (settings.has_wallpaper ? 'custom' : 'wallpaper1'),
+      settings.wallpaper_preset ?? (settings.has_wallpaper ? 'custom' : 'wallpaper0'),
     )
     setOpacity(settings.wallpaper_opacity)
     setCustomRev(Date.now())
@@ -64,7 +64,7 @@ export function WallpaperModal({
       })
       onSettingsChange(updated)
       setSelectedPreset('custom')
-      setCustomRev((r) => r + 1)
+      setCustomRev(Date.now())
       onWallpaperUpdated()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Upload failed')
@@ -81,7 +81,7 @@ export function WallpaperModal({
         method: 'DELETE',
       })
       onSettingsChange(updated)
-      setSelectedPreset('wallpaper1')
+      setSelectedPreset('wallpaper0')
       onWallpaperUpdated()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to remove wallpaper')
@@ -148,15 +148,15 @@ export function WallpaperModal({
           }
         >
           {/* Miniature mock dashboard card */}
-          <div className="absolute top-4 left-4 w-28 rounded-xl border border-white/15 bg-[#111827]/70 backdrop-blur-md p-2.5 flex flex-col gap-1.5">
+          <div className="absolute top-4 left-4 w-28 rounded-xl border border-white/15 bg-[#182234]/45 glass-blur p-2.5 flex flex-col gap-1.5">
             <div className="h-1.5 w-14 rounded-full bg-white/60" />
             <div className="h-1.5 w-20 rounded-full bg-white/30" />
             <div className="h-1.5 w-16 rounded-full bg-white/20" />
             <div className="mt-1 h-2.5 w-10 rounded-full bg-[#2563eb]" />
           </div>
           <div className="absolute bottom-4 right-4 flex gap-2">
-            <div className="h-10 w-10 rounded-xl border border-white/15 bg-[#111827]/65 backdrop-blur-md" />
-            <div className="h-10 w-10 rounded-xl border border-white/15 bg-[#111827]/65 backdrop-blur-md" />
+            <div className="h-10 w-10 rounded-xl border border-white/15 bg-[#1e293b]/40 glass-blur" />
+            <div className="h-10 w-10 rounded-xl border border-white/15 bg-[#1e293b]/40 glass-blur" />
           </div>
         </div>
 
@@ -240,7 +240,6 @@ export function WallpaperModal({
           )}
         </div>
 
-        {/* Overlay darkness slider */}
         <div className="mb-5">
           <div className="flex items-center justify-between text-xs text-slate-400 mb-1.5">
             <span>Overlay Darkness</span>
@@ -264,7 +263,7 @@ export function WallpaperModal({
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={() => setSelectedPreset(selectedPreset === 'none' ? 'wallpaper1' : 'none')}
+            onClick={() => setSelectedPreset(selectedPreset === 'none' ? 'wallpaper0' : 'none')}
             className="text-xs text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
           >
             {selectedPreset === 'none' ? 'Use default wallpaper' : 'No wallpaper'}

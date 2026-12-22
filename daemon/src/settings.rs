@@ -16,6 +16,7 @@ pub struct SettingsResponse {
     pub has_wallpaper: bool,
     pub wallpaper_preset: String,
     pub wallpaper_opacity: u8,
+    pub card_blur: u8,
     pub automount_usb: bool,
     pub version: &'static str,
 }
@@ -26,6 +27,7 @@ pub struct UpdateSettingsRequest {
     pub webui_port: Option<u16>,
     pub wallpaper_preset: Option<String>,
     pub wallpaper_opacity: Option<u8>,
+    pub card_blur: Option<u8>,
     pub automount_usb: Option<bool>,
 }
 
@@ -56,14 +58,19 @@ fn read_settings(state: &AppState) -> SettingsResponse {
             if has_wallpaper {
                 "custom".to_string()
             } else {
-                "wallpaper1".to_string()
+                "wallpaper0".to_string()
             }
         });
     let wallpaper_opacity = state
         .db
         .get_setting("wallpaper_opacity")
         .and_then(|v| v.parse::<u8>().ok())
-        .unwrap_or(55);
+        .unwrap_or(72);
+    let card_blur = state
+        .db
+        .get_setting("card_blur")
+        .and_then(|v| v.parse::<u8>().ok())
+        .unwrap_or(4);
     let automount_usb = state
         .db
         .get_setting("automount_usb")
@@ -76,6 +83,7 @@ fn read_settings(state: &AppState) -> SettingsResponse {
         has_wallpaper,
         wallpaper_preset,
         wallpaper_opacity,
+        card_blur,
         automount_usb,
         version: env!("CARGO_PKG_VERSION"),
     }
@@ -131,6 +139,16 @@ pub async fn update_settings_handler(
     if let Some(op) = body.wallpaper_opacity {
         let clamped = op.clamp(20, 95);
         if let Err(e) = state.db.set_setting("wallpaper_opacity", &clamped.to_string()) {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": e })),
+            )
+                .into_response();
+        }
+    }
+    if let Some(blur) = body.card_blur {
+        let clamped = blur.min(24);
+        if let Err(e) = state.db.set_setting("card_blur", &clamped.to_string()) {
             return (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(serde_json::json!({ "error": e })),
@@ -211,7 +229,7 @@ pub async fn upload_wallpaper_handler(
 pub async fn delete_wallpaper_handler(State(state): State<AppState>) -> impl IntoResponse {
     let target = state.config.resolved_state_dir().join("wallpaper.bin");
     let _ = tokio::fs::remove_file(target).await;
-    let _ = state.db.set_setting("wallpaper_preset", "wallpaper1");
+    let _ = state.db.set_setting("wallpaper_preset", "wallpaper0");
     Json(read_settings(&state))
 }
 

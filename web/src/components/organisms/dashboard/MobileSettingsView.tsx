@@ -71,7 +71,7 @@ export function MobileSettingsView({
         method: 'PATCH',
         body: JSON.stringify(patch),
       })
-      onSettingsChange(updated)
+      onSettingsChange({ ...settings, ...patch, ...updated })
     } catch (err) {
       onError(err instanceof ApiError ? err.message : 'Failed to update settings')
     }
@@ -168,7 +168,7 @@ export function MobileSettingsView({
   }
 
   return (
-    <div className="md:hidden flex flex-col gap-3">
+    <div className="md:hidden flex flex-col gap-3 pb-4 shrink-0">
       {/* Account Profile Card */}
       <button
         type="button"
@@ -294,10 +294,72 @@ export function MobileSettingsView({
             <span>Wallpaper</span>
           </div>
           <div className="inline-flex items-center gap-1 text-xs text-slate-400">
-            <span>{settings.has_wallpaper ? 'Custom' : 'Default'}</span>
+            <span>
+              {settings.wallpaper_preset === 'custom'
+                ? 'Custom'
+                : settings.wallpaper_preset === 'none'
+                  ? 'None'
+                  : 'Default'}
+            </span>
             <ChevronRight className="h-4 w-4" />
           </div>
         </button>
+
+        <div className="px-3.5 py-3 flex flex-col gap-3">
+          <div>
+            <div className="flex items-center justify-between text-xs text-slate-300 mb-1.5">
+              <span>Overlay Darkness</span>
+              <span className="font-mono text-slate-400">
+                {settings.wallpaper_opacity}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={20}
+              max={95}
+              value={settings.wallpaper_opacity}
+              onChange={(e) =>
+                onSettingsChange({
+                  ...settings,
+                  wallpaper_opacity: Number(e.target.value),
+                })
+              }
+              onPointerUp={(e) =>
+                patchSettings({
+                  wallpaper_opacity: Number(e.currentTarget.value),
+                })
+              }
+              className="w-full accent-blue-600 cursor-pointer"
+            />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between text-xs text-slate-300 mb-1.5">
+              <span>Card Blur</span>
+              <span className="font-mono text-slate-400">
+                {settings.card_blur ?? 4}px
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={24}
+              value={settings.card_blur ?? 4}
+              onChange={(e) =>
+                onSettingsChange({
+                  ...settings,
+                  card_blur: Number(e.target.value),
+                })
+              }
+              onPointerUp={(e) =>
+                patchSettings({
+                  card_blur: Number(e.currentTarget.value),
+                })
+              }
+              className="w-full accent-blue-600 cursor-pointer"
+            />
+          </div>
+        </div>
 
         <div className="min-h-[48px] px-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 text-sm text-slate-100">

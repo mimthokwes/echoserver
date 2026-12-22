@@ -37,7 +37,7 @@ export function ClockCard({ uptimeSeconds, loadAvg1m }: ClockCardProps) {
   return (
     <div
       data-surface="interactive"
-      className="rounded-2xl border border-white/15 bg-[#182234]/40 backdrop-blur-[4px] px-4 py-3.5"
+      className="rounded-2xl border border-white/15 bg-[#182234]/40 glass-blur px-4 py-3.5"
     >
       <div className="text-2xl font-bold tracking-tight text-slate-50">
         {timeStr}

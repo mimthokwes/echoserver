@@ -75,8 +75,9 @@ export function DashboardPage({
     show_search_bar: true,
     webui_port: 7000,
     has_wallpaper: false,
-    wallpaper_preset: 'wallpaper1',
-    wallpaper_opacity: 55,
+    wallpaper_preset: 'wallpaper0',
+    wallpaper_opacity: 72,
+    card_blur: 4,
     automount_usb: true,
     version: '0.2.3',
   }
@@ -103,6 +104,13 @@ export function DashboardPage({
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null)
   const [mobileTab, setMobileTab] = useState<MobileTab>('apps')
   const searchRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    document.documentElement.style.setProperty(
+      '--card-blur',
+      `${settings.card_blur ?? 4}px`,
+    )
+  }, [settings.card_blur])
 
   useEffect(() => {
     const ONE_DAY_MS = 24 * 60 * 60 * 1000
@@ -207,7 +215,7 @@ export function DashboardPage({
         onUpdateAvailable={setUpdateInfo}
       />
 
-      <div className="flex-1 min-h-0 px-4 md:px-6 pb-24 md:pb-5 pt-2 md:pt-1 flex flex-col md:flex-row gap-6 max-w-7xl w-full mx-auto overflow-y-auto overscroll-contain md:overflow-hidden">
+      <div className="flex-1 min-h-0 px-4 md:px-6 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-5 pt-2 md:pt-1 flex flex-col md:flex-row gap-6 max-w-7xl w-full mx-auto overflow-y-auto overscroll-contain md:overflow-hidden">
         <div className="hidden md:flex md:shrink-0">
           <DashboardSidebar
             appsData={appsData}

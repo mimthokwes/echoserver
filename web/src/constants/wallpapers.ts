@@ -19,7 +19,7 @@ export const DEFAULT_WALLPAPERS: WallpaperOption[] = [
   },
 ]
 
-export const DEFAULT_WALLPAPER_ID: WallpaperPreset = 'wallpaper1'
+export const DEFAULT_WALLPAPER_ID: WallpaperPreset = 'wallpaper0'
 
 export function resolveWallpaperUrl(
   preset: WallpaperPreset | undefined,

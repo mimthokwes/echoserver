@@ -18,6 +18,7 @@ export interface EchoServerSettings {
   has_wallpaper: boolean
   wallpaper_preset: WallpaperPreset
   wallpaper_opacity: number
+  card_blur: number
   automount_usb: boolean
   version: string
 }
@@ -55,7 +56,7 @@ export function SystemSettingsMenu({
         method: 'PATCH',
         body: JSON.stringify(patch),
       })
-      onSettingsChange(updated)
+      onSettingsChange({ ...settings, ...patch, ...updated })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to save settings')
     }
@@ -174,6 +175,70 @@ export function SystemSettingsMenu({
               >
                 Change
               </button>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between text-slate-300 mb-1.5">
+                <span>Overlay Darkness</span>
+                <span className="font-mono text-slate-400">
+                  {settings.wallpaper_opacity}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={20}
+                max={95}
+                value={settings.wallpaper_opacity}
+                onChange={(e) =>
+                  onSettingsChange({
+                    ...settings,
+                    wallpaper_opacity: Number(e.target.value),
+                  })
+                }
+                onPointerUp={(e) =>
+                  patchSettings({
+                    wallpaper_opacity: Number(e.currentTarget.value),
+                  })
+                }
+                onKeyUp={(e) =>
+                  patchSettings({
+                    wallpaper_opacity: Number(e.currentTarget.value),
+                  })
+                }
+                className="w-full accent-blue-600 cursor-pointer"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between text-slate-300 mb-1.5">
+                <span>Card Blur</span>
+                <span className="font-mono text-slate-400">
+                  {settings.card_blur ?? 4}px
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={24}
+                value={settings.card_blur ?? 4}
+                onChange={(e) =>
+                  onSettingsChange({
+                    ...settings,
+                    card_blur: Number(e.target.value),
+                  })
+                }
+                onPointerUp={(e) =>
+                  patchSettings({
+                    card_blur: Number(e.currentTarget.value),
+                  })
+                }
+                onKeyUp={(e) =>
+                  patchSettings({
+                    card_blur: Number(e.currentTarget.value),
+                  })
+                }
+                className="w-full accent-blue-600 cursor-pointer"
+              />
             </div>
 
             <div className="flex items-center justify-between">

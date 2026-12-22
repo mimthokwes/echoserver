@@ -10,7 +10,7 @@ export function StorageSummaryCard({ storage }: StorageSummaryCardProps) {
   return (
     <div
       data-surface="interactive"
-      className="rounded-2xl border border-white/15 bg-[#182234]/40 backdrop-blur-[4px] px-4 py-3.5"
+      className="rounded-2xl border border-white/15 bg-[#182234]/40 glass-blur px-4 py-3.5"
     >
       <div className="flex items-center justify-between mb-2.5">
         <span className="text-xs font-semibold text-slate-100">Storage</span>

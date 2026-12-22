@@ -54,7 +54,7 @@ export function AppCard({
       data-surface="interactive"
       data-app-card={app.id}
       onClick={onSelect}
-      className={`group relative rounded-2xl border backdrop-blur-[4px] p-4 md:p-6 flex flex-col items-center justify-center min-h-[184px] sm:min-h-[196px] md:min-h-[200px] transition-colors ${
+      className={`group relative rounded-2xl border glass-blur p-4 md:p-6 flex flex-col items-center justify-center min-h-[184px] sm:min-h-[196px] md:min-h-[200px] transition-colors ${
         isSelected
           ? 'z-30 border-white/30 bg-[#1e293b]/55'
           : 'border-white/15 bg-[#1e293b]/35 hover:border-white/25 hover:bg-[#1e293b]/50'
