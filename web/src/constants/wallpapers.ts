@@ -19,16 +19,18 @@ export const DEFAULT_WALLPAPERS: WallpaperOption[] = [
   },
 ]
 
+export const DEFAULT_WALLPAPER_ID: WallpaperPreset = 'wallpaper1'
+
 export function resolveWallpaperUrl(
   preset: WallpaperPreset | undefined,
   hasCustomWallpaper: boolean,
   wallpaperRev: number,
 ): string | null {
-  const active = preset ?? (hasCustomWallpaper ? 'custom' : 'wallpaper0')
+  const active = preset ?? (hasCustomWallpaper ? 'custom' : DEFAULT_WALLPAPER_ID)
   if (active === 'none') return null
   if (active === 'custom') {
-    return hasCustomWallpaper ? `/api/wallpaper?v=${wallpaperRev}` : '/wallpapers/wallpaper0.webp'
+    return hasCustomWallpaper ? `/api/wallpaper?v=${wallpaperRev}` : `/wallpapers/${DEFAULT_WALLPAPER_ID}.webp`
   }
   const found = DEFAULT_WALLPAPERS.find((w) => w.id === active)
-  return found ? found.url : DEFAULT_WALLPAPERS[0].url
+  return found ? found.url : `/wallpapers/${DEFAULT_WALLPAPER_ID}.webp`
 }

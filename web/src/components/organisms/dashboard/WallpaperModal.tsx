@@ -25,10 +25,10 @@ export function WallpaperModal({
   onWallpaperUpdated,
 }: WallpaperModalProps) {
   const [selectedPreset, setSelectedPreset] = useState<WallpaperPreset>(
-    settings.wallpaper_preset ?? (settings.has_wallpaper ? 'custom' : 'wallpaper0'),
+    settings.wallpaper_preset ?? (settings.has_wallpaper ? 'custom' : 'wallpaper1'),
   )
   const [opacity, setOpacity] = useState<number>(settings.wallpaper_opacity)
-  const [customRev, setCustomRev] = useState(0)
+  const [customRev, setCustomRev] = useState(() => Date.now())
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -37,9 +37,10 @@ export function WallpaperModal({
   useEffect(() => {
     if (!open) return
     setSelectedPreset(
-      settings.wallpaper_preset ?? (settings.has_wallpaper ? 'custom' : 'wallpaper0'),
+      settings.wallpaper_preset ?? (settings.has_wallpaper ? 'custom' : 'wallpaper1'),
     )
     setOpacity(settings.wallpaper_opacity)
+    setCustomRev(Date.now())
     setError(null)
   }, [open, settings.wallpaper_preset, settings.has_wallpaper, settings.wallpaper_opacity])
 
@@ -80,7 +81,7 @@ export function WallpaperModal({
         method: 'DELETE',
       })
       onSettingsChange(updated)
-      setSelectedPreset('wallpaper0')
+      setSelectedPreset('wallpaper1')
       onWallpaperUpdated()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to remove wallpaper')
@@ -263,7 +264,7 @@ export function WallpaperModal({
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={() => setSelectedPreset(selectedPreset === 'none' ? 'wallpaper0' : 'none')}
+            onClick={() => setSelectedPreset(selectedPreset === 'none' ? 'wallpaper1' : 'none')}
             className="text-xs text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
           >
             {selectedPreset === 'none' ? 'Use default wallpaper' : 'No wallpaper'}

@@ -75,7 +75,7 @@ export function DashboardPage({
     show_search_bar: true,
     webui_port: 7000,
     has_wallpaper: false,
-    wallpaper_preset: 'wallpaper0',
+    wallpaper_preset: 'wallpaper1',
     wallpaper_opacity: 55,
     automount_usb: true,
     version: '0.2.3',

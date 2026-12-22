@@ -56,7 +56,7 @@ fn read_settings(state: &AppState) -> SettingsResponse {
             if has_wallpaper {
                 "custom".to_string()
             } else {
-                "wallpaper0".to_string()
+                "wallpaper1".to_string()
             }
         });
     let wallpaper_opacity = state
@@ -211,7 +211,7 @@ pub async fn upload_wallpaper_handler(
 pub async fn delete_wallpaper_handler(State(state): State<AppState>) -> impl IntoResponse {
     let target = state.config.resolved_state_dir().join("wallpaper.bin");
     let _ = tokio::fs::remove_file(target).await;
-    let _ = state.db.set_setting("wallpaper_preset", "wallpaper0");
+    let _ = state.db.set_setting("wallpaper_preset", "wallpaper1");
     Json(read_settings(&state))
 }
 
@@ -240,7 +240,7 @@ pub async fn serve_wallpaper_handler(
             StatusCode::NOT_MODIFIED,
             [
                 (header::ETAG, etag),
-                (header::CACHE_CONTROL, "private, max-age=3600".to_string()),
+                (header::CACHE_CONTROL, "private, no-cache".to_string()),
             ],
         )
             .into_response();
@@ -259,7 +259,7 @@ pub async fn serve_wallpaper_handler(
         [
             (header::CONTENT_TYPE, mime),
             (header::ETAG, etag),
-            (header::CACHE_CONTROL, "private, max-age=3600".to_string()),
+            (header::CACHE_CONTROL, "private, no-cache".to_string()),
         ],
         bytes,
     )
