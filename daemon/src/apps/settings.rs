@@ -54,9 +54,17 @@ pub async fn get_compose_handler(
     let compose_file = find_compose_file(&stacks_dir, &app_id);
 
     // Fetch live containers for status & IDs
+    struct LiveContainerInfo {
+        full_id: String,
+        short_id: String,
+        running: bool,
+        image: String,
+        image_id: Option<String>,
+        config_file: Option<String>,
+    }
+
     let docker = state.docker.as_ref();
-    let mut container_map: BTreeMap<String, (String, String, bool, String, Option<String>)> =
-        BTreeMap::new();
+    let mut container_map: BTreeMap<String, LiveContainerInfo> = BTreeMap::new();
     if let Some(docker) = docker
         && let Ok(list) = docker
             .list_containers(Some(ListContainersOptions::<String> {
@@ -94,7 +102,28 @@ pub async fn get_compose_handler(
                 let short_id = full_id.chars().take(12).collect::<String>();
                 let running = c.state.as_deref() == Some("running");
                 let image = c.image.unwrap_or_default();
-                container_map.insert(svc_name, (full_id, short_id, running, image, config_file));
+                let image_id = c
+                    .image_id
+                    .as_deref()
+                    .map(|id| {
+                        id.strip_prefix("sha256:")
+                            .unwrap_or(id)
+                            .chars()
+                            .take(12)
+                            .collect::<String>()
+                    })
+                    .filter(|s| !s.is_empty());
+                container_map.insert(
+                    svc_name,
+                    LiveContainerInfo {
+                        full_id,
+                        short_id,
+                        running,
+                        image,
+                        image_id,
+                        config_file,
+                    },
+                );
             }
         }
     }
@@ -175,14 +204,21 @@ pub async fn get_compose_handler(
                     _ => Vec::new(),
                 };
 
-                let (container_id, running) = container_map
+                let (container_id, image_id, running) = container_map
                     .get(&name)
-                    .map(|(_, short_id, run, _, _)| (Some(short_id.clone()), *run))
-                    .unwrap_or((None, false));
+                    .map(|info| {
+                        (
+                            Some(info.short_id.clone()),
+                            info.image_id.clone(),
+                            info.running,
+                        )
+                    })
+                    .unwrap_or((None, None, false));
 
                 services.push(ComposeServiceConfig {
                     name,
                     image,
+                    image_id,
                     ports,
                     volumes,
                     environment,
@@ -221,7 +257,18 @@ pub async fn get_compose_handler(
 
     let mut detected_compose_path: Option<String> = None;
     let mut services = Vec::with_capacity(container_map.len());
-    for (name, (full_id, short_id, running, image, config_file)) in container_map {
+    for (
+        name,
+        LiveContainerInfo {
+            full_id,
+            short_id,
+            running,
+            image,
+            image_id,
+            config_file,
+        },
+    ) in container_map
+    {
         if detected_compose_path.is_none() {
             detected_compose_path = config_file;
         }
@@ -282,6 +329,7 @@ pub async fn get_compose_handler(
         services.push(ComposeServiceConfig {
             name,
             image,
+            image_id,
             ports,
             volumes,
             environment,

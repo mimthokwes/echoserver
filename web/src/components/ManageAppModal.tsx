@@ -179,7 +179,7 @@ export function ManageAppModal({
         <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
           {/* Mobile Container Selector Chips */}
           {services.length > 0 && (
-            <div className="md:hidden shrink-0 px-4 pt-2.5 flex items-center gap-1.5 overflow-x-auto">
+            <div className="md:hidden shrink-0 px-4 pt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               {services.map((svc, idx) => (
                 <button
                   key={svc.name}
@@ -331,7 +331,6 @@ export function ManageAppModal({
                   {active && (
                     <AppSettingsTab
                       service={active}
-                      containerId={active.container_id}
                       editable={Boolean(data?.editable)}
                       onChange={updateActive}
                     />

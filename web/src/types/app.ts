@@ -49,6 +49,7 @@ export interface EnvVar {
 export interface ComposeServiceConfig {
   name: string
   image: string
+  image_id?: string | null
   ports: PortMapping[]
   volumes: VolumeMapping[]
   environment: EnvVar[]

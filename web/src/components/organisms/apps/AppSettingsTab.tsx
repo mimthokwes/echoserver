@@ -4,14 +4,12 @@ import { PortMappingEditor } from '../../molecules/PortMappingEditor'
 
 interface AppSettingsTabProps {
   service: ComposeServiceConfig
-  containerId?: string | null
   editable: boolean
   onChange: (updater: (svc: ComposeServiceConfig) => ComposeServiceConfig) => void
 }
 
 export function AppSettingsTab({
   service,
-  containerId,
   editable,
   onChange,
 }: AppSettingsTabProps) {
@@ -22,9 +20,12 @@ export function AppSettingsTab({
           <label className="text-xs font-medium text-slate-300">
             Docker Image
           </label>
-          {containerId && (
-            <span className="md:hidden rounded-md border border-[#24324a] bg-[#0b1120] px-2 py-0.5 text-[10px] font-mono text-slate-400">
-              {containerId}
+          {service.image_id && (
+            <span
+              title="Docker Image ID"
+              className="rounded-md border border-[#24324a] bg-[#0b1120] px-2 py-0.5 text-[10px] font-mono text-slate-400"
+            >
+              {service.image_id}
             </span>
           )}
         </div>

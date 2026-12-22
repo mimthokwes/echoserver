@@ -65,6 +65,8 @@ pub struct EnvVar {
 pub struct ComposeServiceConfig {
     pub name: String,
     pub image: String,
+    #[serde(default)]
+    pub image_id: Option<String>,
     pub ports: Vec<PortMapping>,
     pub volumes: Vec<VolumeMapping>,
     pub environment: Vec<EnvVar>,
