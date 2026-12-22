@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, Check, Power, RefreshCw } from 'lucide-react'
+import { useSystemStream } from '../../../hooks/useSystemStream'
 import type { AppsListResponse } from '../../../types/app'
-import type { SystemStatus } from '../../../types/system'
 import { formatBytesPerSec, formatGB, formatUptime } from '../../../utils/format'
 import { AppIcon } from '../../AppIcon'
 import { CircularGauge } from '../../CircularGauge'
 
 interface MobileSystemViewProps {
   hostname: string
-  sys: SystemStatus | null
   appsData: AppsListResponse | null
   onOpenStats: () => void
   onRefresh: () => void
@@ -27,11 +26,11 @@ const RAM_BAR_COLORS = [
 
 export function MobileSystemView({
   hostname,
-  sys,
   appsData,
   onOpenStats,
   onRefresh,
 }: MobileSystemViewProps) {
+  const sys = useSystemStream()
   const [now, setNow] = useState(() => new Date())
 
   useEffect(() => {

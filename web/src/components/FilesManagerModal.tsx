@@ -82,7 +82,15 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
       window.removeEventListener('keydown', onEsc)
       window.removeEventListener('click', onClick)
     }
-  }, [open, previewImage, editingFile, contextMenu, emptyMenu, onClose])
+  }, [
+    open,
+    previewImage,
+    editingFile,
+    contextMenu,
+    emptyMenu,
+    mobileDrawerOpen,
+    onClose,
+  ])
 
   if (!open) return null
 

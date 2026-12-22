@@ -28,16 +28,35 @@ export function ContainerLogsView({
       `${proto}//${window.location.host}/ws/containers/${encodeURIComponent(containerId)}/logs`,
     )
 
+    let pending: string[] = []
+    const flushTimer = window.setInterval(() => {
+      if (pausedRef.current || pending.length === 0) return
+      const batch = pending
+      pending = []
+      setLines((prev) => {
+        const next = prev.length + batch.length > 1000
+          ? prev.concat(batch).slice(-1000)
+          : prev.concat(batch)
+        return next
+      })
+    }, 100)
+
     ws.onmessage = (evt) => {
       if (pausedRef.current) return
       const text = String(evt.data)
-      setLines((prev) => {
-        const next = [...prev, ...text.split('\n').filter(Boolean)]
-        return next.length > 1000 ? next.slice(-1000) : next
-      })
+      const parts = text.split('\n').filter(Boolean)
+      if (parts.length > 0) {
+        pending.push(...parts)
+        if (pending.length > 1000) {
+          pending = pending.slice(-1000)
+        }
+      }
     }
 
-    return () => ws.close()
+    return () => {
+      window.clearInterval(flushTimer)
+      ws.close()
+    }
   }, [containerId])
 
   useEffect(() => {

@@ -1,12 +1,16 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import {
+  Suspense,
+  lazy,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+} from 'react'
 import { Image as ImageIcon } from 'lucide-react'
 import { apiFetch } from '../api/client'
-import { AddAppModal } from '../components/AddAppModal'
-import { DockerLiveStatsModal } from '../components/DockerLiveStatsModal'
-import { FilesManagerModal } from '../components/FilesManagerModal'
-import { ManageAppModal } from '../components/ManageAppModal'
 import type { EchoServerSettings } from '../components/SystemSettingsMenu'
-import { UpdateModal, type UpdateCheckResult } from '../components/UpdateModal'
+import type { UpdateCheckResult } from '../components/UpdateModal'
 import { SearchBar } from '../components/molecules/SearchBar'
 import { AppsGrid } from '../components/organisms/dashboard/AppsGrid'
 import { DashboardSidebar } from '../components/organisms/dashboard/DashboardSidebar'
@@ -17,10 +21,35 @@ import {
 } from '../components/organisms/dashboard/MobileBottomNav'
 import { MobileSystemView } from '../components/organisms/dashboard/MobileSystemView'
 import { MobileSettingsView } from '../components/organisms/dashboard/MobileSettingsView'
-import { WallpaperModal } from '../components/organisms/dashboard/WallpaperModal'
 import { useApps } from '../hooks/useApps'
-import { useSystemStream } from '../hooks/useSystemStream'
 import type { AppSummary } from '../types/app'
+
+const AddAppModal = lazy(() =>
+  import('../components/AddAppModal').then((m) => ({ default: m.AddAppModal })),
+)
+const DockerLiveStatsModal = lazy(() =>
+  import('../components/DockerLiveStatsModal').then((m) => ({
+    default: m.DockerLiveStatsModal,
+  })),
+)
+const FilesManagerModal = lazy(() =>
+  import('../components/FilesManagerModal').then((m) => ({
+    default: m.FilesManagerModal,
+  })),
+)
+const ManageAppModal = lazy(() =>
+  import('../components/ManageAppModal').then((m) => ({
+    default: m.ManageAppModal,
+  })),
+)
+const UpdateModal = lazy(() =>
+  import('../components/UpdateModal').then((m) => ({ default: m.UpdateModal })),
+)
+const WallpaperModal = lazy(() =>
+  import('../components/organisms/dashboard/WallpaperModal').then((m) => ({
+    default: m.WallpaperModal,
+  })),
+)
 
 interface DashboardPageProps {
   hostname: string
@@ -37,7 +66,6 @@ export function DashboardPage({
   onUsernameUpdated,
   onLogout,
 }: DashboardPageProps) {
-  const sys = useSystemStream()
   const { appsData, refreshApps } = useApps()
   const [settings, setSettings] = useState<EchoServerSettings>({
     show_search_bar: true,
@@ -164,7 +192,6 @@ export function DashboardPage({
       <div className="flex-1 min-h-0 px-4 md:px-6 pb-24 md:pb-5 pt-2 md:pt-1 flex flex-col md:flex-row gap-6 max-w-7xl w-full mx-auto overflow-y-auto overscroll-contain md:overflow-hidden">
         <div className="hidden md:flex md:shrink-0">
           <DashboardSidebar
-            sys={sys}
             appsData={appsData}
             onOpenStats={() => setStatsOpen(true)}
           />
@@ -207,7 +234,6 @@ export function DashboardPage({
         {mobileTab === 'system' && (
           <MobileSystemView
             hostname={hostname}
-            sys={sys}
             appsData={appsData}
             onOpenStats={() => setStatsOpen(true)}
             onRefresh={refreshApps}
@@ -228,33 +254,47 @@ export function DashboardPage({
         )}
       </div>
 
-      <ManageAppModal
-        app={managedApp}
-        hostIp={ip}
-        onClose={() => setManagedApp(null)}
-        onSaved={refreshApps}
-      />
-      <AddAppModal
-        open={addAppOpen}
-        onClose={() => setAddAppOpen(false)}
-        onCreated={refreshApps}
-      />
-      <DockerLiveStatsModal
-        open={statsOpen}
-        onClose={() => setStatsOpen(false)}
-      />
-      <FilesManagerModal
-        open={filesOpen}
-        onClose={() => setFilesOpen(false)}
-      />
-      <WallpaperModal
-        open={wallpaperModalOpen}
-        settings={settings}
-        onClose={() => setWallpaperModalOpen(false)}
-        onSettingsChange={setSettings}
-        onWallpaperUpdated={() => setWallpaperRev((r) => r + 1)}
-      />
-      <UpdateModal info={updateInfo} onClose={() => setUpdateInfo(null)} />
+      <Suspense fallback={null}>
+        {managedApp && (
+          <ManageAppModal
+            app={managedApp}
+            hostIp={ip}
+            onClose={() => setManagedApp(null)}
+            onSaved={refreshApps}
+          />
+        )}
+        {addAppOpen && (
+          <AddAppModal
+            open={addAppOpen}
+            onClose={() => setAddAppOpen(false)}
+            onCreated={refreshApps}
+          />
+        )}
+        {statsOpen && (
+          <DockerLiveStatsModal
+            open={statsOpen}
+            onClose={() => setStatsOpen(false)}
+          />
+        )}
+        {filesOpen && (
+          <FilesManagerModal
+            open={filesOpen}
+            onClose={() => setFilesOpen(false)}
+          />
+        )}
+        {wallpaperModalOpen && (
+          <WallpaperModal
+            open={wallpaperModalOpen}
+            settings={settings}
+            onClose={() => setWallpaperModalOpen(false)}
+            onSettingsChange={setSettings}
+            onWallpaperUpdated={() => setWallpaperRev((r) => r + 1)}
+          />
+        )}
+        {updateInfo && (
+          <UpdateModal info={updateInfo} onClose={() => setUpdateInfo(null)} />
+        )}
+      </Suspense>
 
       {bgMenu && (
         <div
