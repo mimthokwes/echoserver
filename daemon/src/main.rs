@@ -246,5 +246,5 @@ async fn main() {
 
 async fn shutdown_signal() {
     let _ = tokio::signal::ctrl_c().await;
-    tracing::info!("Shutdown signal received, stopping dockrad...");
+    tracing::info!("Shutdown signal received, stopping echoserverd...");
 }

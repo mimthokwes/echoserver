@@ -43,7 +43,7 @@ pub fn get_host_identity() -> (String, String) {
         .ok()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "dockra-host".to_string());
+        .unwrap_or_else(|| "echoserver-host".to_string());
 
     let ip = UdpSocket::bind("0.0.0.0:0")
         .and_then(|sock| {
