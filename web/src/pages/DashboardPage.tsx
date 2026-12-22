@@ -91,7 +91,7 @@ export function DashboardPage({
     },
     [queryClient],
   )
-  const [wallpaperRev, setWallpaperRev] = useState(0)
+  const [wallpaperRev, setWallpaperRev] = useState(() => Date.now())
   const [search, setSearch] = useState('')
   const [managedApp, setManagedApp] = useState<AppSummary | null>(null)
   const [addAppOpen, setAddAppOpen] = useState(false)
@@ -201,7 +201,7 @@ export function DashboardPage({
         username={username}
         settings={settings}
         onSettingsChange={setSettings}
-        onWallpaperUpdated={() => setWallpaperRev((r) => r + 1)}
+        onWallpaperUpdated={() => setWallpaperRev(Date.now())}
         onUsernameUpdated={onUsernameUpdated}
         onLogout={onLogout}
         onUpdateAvailable={setUpdateInfo}
@@ -306,7 +306,7 @@ export function DashboardPage({
             settings={settings}
             onClose={() => setWallpaperModalOpen(false)}
             onSettingsChange={setSettings}
-            onWallpaperUpdated={() => setWallpaperRev((r) => r + 1)}
+            onWallpaperUpdated={() => setWallpaperRev(Date.now())}
           />
         )}
         {updateInfo && (
