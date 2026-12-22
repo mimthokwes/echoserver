@@ -3,6 +3,7 @@
 /web/dist
 /data
 /tasks
+*.figcraft
 *.db
 *.db-shm
 *.db-wal
