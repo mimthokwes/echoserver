@@ -23,6 +23,7 @@ import {
 } from '../components/organisms/dashboard/MobileBottomNav'
 import { MobileSystemView } from '../components/organisms/dashboard/MobileSystemView'
 import { MobileSettingsView } from '../components/organisms/dashboard/MobileSettingsView'
+import { resolveWallpaperUrl } from '../constants/wallpapers'
 import { useApps } from '../hooks/useApps'
 import type { AppSummary } from '../types/app'
 
@@ -74,7 +75,8 @@ export function DashboardPage({
     show_search_bar: true,
     webui_port: 7000,
     has_wallpaper: false,
-    wallpaper_opacity: 72,
+    wallpaper_preset: 'wallpaper0',
+    wallpaper_opacity: 55,
     automount_usb: true,
     version: '0.2.3',
   }
@@ -136,9 +138,15 @@ export function DashboardPage({
   const showFilesCard =
     !search.trim() || 'files'.includes(search.trim().toLowerCase())
 
-  const bgStyle = settings.has_wallpaper
+  const wallpaperUrl = resolveWallpaperUrl(
+    settings.wallpaper_preset,
+    settings.has_wallpaper,
+    wallpaperRev,
+  )
+
+  const bgStyle = wallpaperUrl
     ? {
-        backgroundImage: `linear-gradient(rgba(9, 13, 22, ${settings.wallpaper_opacity / 100}), rgba(9, 13, 22, ${settings.wallpaper_opacity / 100})), url(/api/wallpaper?v=${wallpaperRev})`,
+        backgroundImage: `linear-gradient(rgba(9, 13, 22, ${settings.wallpaper_opacity / 100}), rgba(9, 13, 22, ${settings.wallpaper_opacity / 100})), url(${wallpaperUrl})`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         backgroundAttachment: 'fixed',

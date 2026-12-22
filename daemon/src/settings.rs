@@ -14,6 +14,7 @@ pub struct SettingsResponse {
     pub show_search_bar: bool,
     pub webui_port: u16,
     pub has_wallpaper: bool,
+    pub wallpaper_preset: String,
     pub wallpaper_opacity: u8,
     pub automount_usb: bool,
     pub version: &'static str,
@@ -23,6 +24,7 @@ pub struct SettingsResponse {
 pub struct UpdateSettingsRequest {
     pub show_search_bar: Option<bool>,
     pub webui_port: Option<u16>,
+    pub wallpaper_preset: Option<String>,
     pub wallpaper_opacity: Option<u8>,
     pub automount_usb: Option<bool>,
 }
@@ -46,11 +48,22 @@ fn read_settings(state: &AppState) -> SettingsResponse {
         .and_then(|v| v.parse::<u16>().ok())
         .unwrap_or(state.config.port);
     let has_wallpaper = state.config.resolved_state_dir().join("wallpaper.bin").exists();
+    let wallpaper_preset = state
+        .db
+        .get_setting("wallpaper_preset")
+        .filter(|v| matches!(v.as_str(), "wallpaper0" | "wallpaper1" | "custom" | "none"))
+        .unwrap_or_else(|| {
+            if has_wallpaper {
+                "custom".to_string()
+            } else {
+                "wallpaper0".to_string()
+            }
+        });
     let wallpaper_opacity = state
         .db
         .get_setting("wallpaper_opacity")
         .and_then(|v| v.parse::<u8>().ok())
-        .unwrap_or(72);
+        .unwrap_or(55);
     let automount_usb = state
         .db
         .get_setting("automount_usb")
@@ -61,6 +74,7 @@ fn read_settings(state: &AppState) -> SettingsResponse {
         show_search_bar,
         webui_port,
         has_wallpaper,
+        wallpaper_preset,
         wallpaper_opacity,
         automount_usb,
         version: env!("CARGO_PKG_VERSION"),
@@ -94,6 +108,25 @@ pub async fn update_settings_handler(
             Json(serde_json::json!({ "error": e })),
         )
             .into_response();
+    }
+    if let Some(ref preset) = body.wallpaper_preset {
+        if !matches!(
+            preset.as_str(),
+            "wallpaper0" | "wallpaper1" | "custom" | "none"
+        ) {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": "Invalid wallpaper preset" })),
+            )
+                .into_response();
+        }
+        if let Err(e) = state.db.set_setting("wallpaper_preset", preset) {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": e })),
+            )
+                .into_response();
+        }
     }
     if let Some(op) = body.wallpaper_opacity {
         let clamped = op.clamp(20, 95);
@@ -164,6 +197,7 @@ pub async fn upload_wallpaper_handler(
                 .into_response();
         }
         let _ = state.db.set_setting("wallpaper_mime", &content_type);
+        let _ = state.db.set_setting("wallpaper_preset", "custom");
         return Json(read_settings(&state)).into_response();
     }
 
@@ -177,6 +211,7 @@ pub async fn upload_wallpaper_handler(
 pub async fn delete_wallpaper_handler(State(state): State<AppState>) -> impl IntoResponse {
     let target = state.config.resolved_state_dir().join("wallpaper.bin");
     let _ = tokio::fs::remove_file(target).await;
+    let _ = state.db.set_setting("wallpaper_preset", "wallpaper0");
     Json(read_settings(&state))
 }
 

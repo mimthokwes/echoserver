@@ -1,15 +1,22 @@
-import { useState, type FormEvent } from 'react'
+import { Suspense, lazy, useState, type FormEvent } from 'react'
 import { Check, Power, RotateCw, Settings } from 'lucide-react'
 import { apiFetch, ApiError } from '../api/client'
-import { WallpaperModal } from './organisms/dashboard/WallpaperModal'
+import type { WallpaperPreset } from '../constants/wallpapers'
 import { Popover, ToggleSwitch } from './ui'
 
 import type { UpdateCheckResult } from './UpdateModal'
+
+const WallpaperModal = lazy(() =>
+  import('./organisms/dashboard/WallpaperModal').then((m) => ({
+    default: m.WallpaperModal,
+  })),
+)
 
 export interface EchoServerSettings {
   show_search_bar: boolean
   webui_port: number
   has_wallpaper: boolean
+  wallpaper_preset: WallpaperPreset
   wallpaper_opacity: number
   automount_usb: boolean
   version: string
@@ -264,13 +271,17 @@ export function SystemSettingsMenu({
         </div>
       </Popover>
 
-      <WallpaperModal
-        open={wallpaperModal}
-        settings={settings}
-        onClose={() => setWallpaperModal(false)}
-        onSettingsChange={onSettingsChange}
-        onWallpaperUpdated={onWallpaperUpdated}
-      />
+      {wallpaperModal && (
+        <Suspense fallback={null}>
+          <WallpaperModal
+            open={wallpaperModal}
+            settings={settings}
+            onClose={() => setWallpaperModal(false)}
+            onSettingsChange={onSettingsChange}
+            onWallpaperUpdated={onWallpaperUpdated}
+          />
+        </Suspense>
+      )}
     </>
   )
 }
