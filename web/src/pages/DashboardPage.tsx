@@ -1,12 +1,14 @@
 import {
   Suspense,
   lazy,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
   type MouseEvent,
 } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Image as ImageIcon } from 'lucide-react'
 import { apiFetch } from '../api/client'
 import type { EchoServerSettings } from '../components/SystemSettingsMenu'
@@ -66,15 +68,27 @@ export function DashboardPage({
   onUsernameUpdated,
   onLogout,
 }: DashboardPageProps) {
+  const queryClient = useQueryClient()
   const { appsData, refreshApps } = useApps()
-  const [settings, setSettings] = useState<EchoServerSettings>({
+  const defaultSettings: EchoServerSettings = {
     show_search_bar: true,
     webui_port: 7000,
     has_wallpaper: false,
     wallpaper_opacity: 72,
     automount_usb: true,
-    version: '0.1.1',
+    version: '0.2.3',
+  }
+  const { data: settings = defaultSettings } = useQuery({
+    queryKey: ['settings'],
+    queryFn: () => apiFetch<EchoServerSettings>('/api/settings'),
+    staleTime: 30_000,
   })
+  const setSettings = useCallback(
+    (next: EchoServerSettings) => {
+      queryClient.setQueryData(['settings'], next)
+    },
+    [queryClient],
+  )
   const [wallpaperRev, setWallpaperRev] = useState(0)
   const [search, setSearch] = useState('')
   const [managedApp, setManagedApp] = useState<AppSummary | null>(null)
@@ -89,10 +103,6 @@ export function DashboardPage({
   const searchRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    apiFetch<EchoServerSettings>('/api/settings')
-      .then(setSettings)
-      .catch(() => {})
-
     const ONE_DAY_MS = 24 * 60 * 60 * 1000
     const lastCheck = Number(localStorage.getItem('echoserver_last_update_check') ?? '0')
     if (Date.now() - lastCheck >= ONE_DAY_MS) {

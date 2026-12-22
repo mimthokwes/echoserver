@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch, ApiError } from '../api/client'
 import type {
   FileEntry,
@@ -7,60 +8,94 @@ import type {
 } from '../types/files'
 
 export function useFileBrowser(open: boolean) {
-  const [locations, setLocations] = useState<LocationsResponse | null>(null)
-  const [currentPath, setCurrentPath] = useState('')
-  const [entries, setEntries] = useState<FileEntry[]>([])
+  const queryClient = useQueryClient()
+  const [requestedPath, setRequestedPath] = useState('')
   const [selected, setSelected] = useState<FileEntry | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
-  const loadDir = useCallback(async (path?: string) => {
-    setError(null)
-    setSelected(null)
-    try {
-      const q = path ? `?path=${encodeURIComponent(path)}` : ''
-      const res = await apiFetch<ListFilesResponse>(`/api/files${q}`)
-      setCurrentPath(res.path)
-      setEntries(res.entries)
-    } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : 'Failed to load directory',
-      )
-    }
-  }, [])
+  const locationsQuery = useQuery({
+    queryKey: ['files-locations'],
+    queryFn: () => apiFetch<LocationsResponse>('/api/files/locations'),
+    enabled: open,
+    staleTime: 15_000,
+  })
 
-  const loadLocations = useCallback(() => {
-    apiFetch<LocationsResponse>('/api/files/locations')
-      .then(setLocations)
-      .catch(() => {})
-  }, [])
+  const filesQuery = useQuery({
+    queryKey: ['files', requestedPath],
+    queryFn: () => {
+      const q = requestedPath
+        ? `?path=${encodeURIComponent(requestedPath)}`
+        : ''
+      return apiFetch<ListFilesResponse>(`/api/files${q}`)
+    },
+    enabled: open,
+    staleTime: 5_000,
+    placeholderData: (prev) => prev,
+  })
+
+  const currentPath = filesQuery.data?.path ?? requestedPath
+  const entries = filesQuery.data?.entries ?? []
+  const error =
+    actionError ??
+    (filesQuery.error instanceof ApiError
+      ? filesQuery.error.message
+      : filesQuery.error
+        ? 'Failed to load directory'
+        : null)
 
   useEffect(() => {
-    if (!open) return
-    loadLocations()
-    loadDir()
-  }, [open, loadLocations, loadDir])
+    if (!open) {
+      setSelected(null)
+      setActionError(null)
+    }
+  }, [open])
+
+  const loadDir = useCallback(
+    async (path?: string) => {
+      setActionError(null)
+      setSelected(null)
+      const nextPath = path ?? ''
+      if (nextPath === requestedPath) {
+        await queryClient.invalidateQueries({ queryKey: ['files', nextPath] })
+      } else {
+        setRequestedPath(nextPath)
+      }
+    },
+    [queryClient, requestedPath],
+  )
+
+  const invalidateCurrentDir = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['files', requestedPath] }),
+      currentPath !== requestedPath
+        ? queryClient.invalidateQueries({ queryKey: ['files', currentPath] })
+        : Promise.resolve(),
+    ])
+  }, [queryClient, requestedPath, currentPath])
 
   const createFolder = useCallback(
     async (name: string) => {
+      setActionError(null)
       try {
         await apiFetch('/api/files/folder', {
           method: 'POST',
           body: JSON.stringify({ parent: currentPath, name }),
         })
-        await loadDir(currentPath)
+        await invalidateCurrentDir()
         return true
       } catch (err) {
-        setError(
+        setActionError(
           err instanceof ApiError ? err.message : 'Failed to create folder',
         )
         return false
       }
     },
-    [currentPath, loadDir],
+    [currentPath, invalidateCurrentDir],
   )
 
   const createFile = useCallback(
     async (name: string): Promise<FileEntry | null> => {
+      setActionError(null)
       try {
         const created = await apiFetch<{ path: string; name: string }>(
           '/api/files/file',
@@ -69,7 +104,7 @@ export function useFileBrowser(open: boolean) {
             body: JSON.stringify({ parent: currentPath, name }),
           },
         )
-        await loadDir(currentPath)
+        await invalidateCurrentDir()
         return {
           name: created.name,
           path: created.path,
@@ -79,17 +114,18 @@ export function useFileBrowser(open: boolean) {
           ext: name.split('.').pop()?.toUpperCase() ?? 'TXT',
         }
       } catch (err) {
-        setError(
+        setActionError(
           err instanceof ApiError ? err.message : 'Failed to create file',
         )
         return null
       }
     },
-    [currentPath, loadDir],
+    [currentPath, invalidateCurrentDir],
   )
 
   const uploadFiles = useCallback(
     async (files: FileList) => {
+      setActionError(null)
       const form = new FormData()
       for (const f of Array.from(files)) {
         form.append('file', f)
@@ -99,78 +135,82 @@ export function useFileBrowser(open: boolean) {
           `/api/files/upload?path=${encodeURIComponent(currentPath)}`,
           { method: 'POST', body: form },
         )
-        await loadDir(currentPath)
+        await invalidateCurrentDir()
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : 'Upload failed')
+        setActionError(err instanceof ApiError ? err.message : 'Upload failed')
       }
     },
-    [currentPath, loadDir],
+    [currentPath, invalidateCurrentDir],
   )
 
   const copyEntry = useCallback(
     async (entry: FileEntry) => {
+      setActionError(null)
       try {
         await apiFetch('/api/files/copy', {
           method: 'POST',
           body: JSON.stringify({ path: entry.path }),
         })
-        await loadDir(currentPath)
+        await invalidateCurrentDir()
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : 'Copy failed')
+        setActionError(err instanceof ApiError ? err.message : 'Copy failed')
       }
     },
-    [currentPath, loadDir],
+    [invalidateCurrentDir],
   )
 
   const renameEntry = useCallback(
     async (entry: FileEntry, newName: string) => {
+      setActionError(null)
       try {
         await apiFetch('/api/files/rename', {
           method: 'POST',
           body: JSON.stringify({ path: entry.path, new_name: newName }),
         })
-        await loadDir(currentPath)
+        await invalidateCurrentDir()
         return true
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : 'Rename failed')
+        setActionError(err instanceof ApiError ? err.message : 'Rename failed')
         return false
       }
     },
-    [currentPath, loadDir],
+    [invalidateCurrentDir],
   )
 
   const deleteEntry = useCallback(
     async (entry: FileEntry) => {
+      setActionError(null)
       try {
         await apiFetch('/api/files', {
           method: 'DELETE',
           body: JSON.stringify({ paths: [entry.path] }),
         })
-        await loadDir(currentPath)
+        await invalidateCurrentDir()
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : 'Delete failed')
+        setActionError(err instanceof ApiError ? err.message : 'Delete failed')
       }
     },
-    [currentPath, loadDir],
+    [invalidateCurrentDir],
   )
 
   const ejectExternal = useCallback(
     async (mountPoint: string) => {
+      setActionError(null)
       try {
         await apiFetch('/api/files/eject', {
           method: 'POST',
           body: JSON.stringify({ mount_point: mountPoint }),
         })
-        loadLocations()
+        await queryClient.invalidateQueries({ queryKey: ['files-locations'] })
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : 'Eject failed')
+        setActionError(err instanceof ApiError ? err.message : 'Eject failed')
       }
     },
-    [loadLocations],
+    [queryClient],
   )
 
   return {
-    locations,
+    locations: locationsQuery.data ?? null,
     currentPath,
     entries,
     selected,

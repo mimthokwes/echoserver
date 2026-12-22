@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, Download, Save, X } from 'lucide-react'
 import { apiFetch, ApiError } from '../api/client'
 import { Button } from './ui'
@@ -14,54 +15,69 @@ export function CodeEditorModal({
   onClose,
   onSaved,
 }: CodeEditorModalProps) {
+  const queryClient = useQueryClient()
   const [content, setContent] = useState('')
   const [original, setOriginal] = useState('')
-  const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [savedToast, setSavedToast] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
   const gutterRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  const contentQuery = useQuery({
+    queryKey: ['file-content', file?.path ?? ''],
+    queryFn: () =>
+      apiFetch<{ content: string }>(
+        `/api/files/content?path=${encodeURIComponent(file!.path)}`,
+      ),
+    enabled: Boolean(file),
+    staleTime: 0,
+  })
+
+  const loading = contentQuery.isFetching && !contentQuery.data
+  const error =
+    actionError ??
+    (contentQuery.error instanceof ApiError
+      ? contentQuery.error.message
+      : contentQuery.error
+        ? 'Failed to load file'
+        : null)
 
   const dirty = content !== original
 
   useEffect(() => {
     if (!file) return
-    setLoading(true)
-    setError(null)
+    setActionError(null)
     setSavedToast(false)
-    apiFetch<{ content: string }>(
-      `/api/files/content?path=${encodeURIComponent(file.path)}`,
-    )
-      .then((res) => {
-        setContent(res.content)
-        setOriginal(res.content)
-      })
-      .catch((err) => {
-        setError(err instanceof ApiError ? err.message : 'Failed to load file')
-      })
-      .finally(() => setLoading(false))
   }, [file])
+
+  useEffect(() => {
+    if (contentQuery.data) {
+      setContent(contentQuery.data.content)
+      setOriginal(contentQuery.data.content)
+    }
+  }, [contentQuery.data])
 
   const handleSave = useCallback(async () => {
     if (!file || saving) return
     setSaving(true)
-    setError(null)
+    setActionError(null)
     try {
       await apiFetch('/api/files/content', {
         method: 'PUT',
         body: JSON.stringify({ path: file.path, content }),
       })
       setOriginal(content)
+      queryClient.setQueryData(['file-content', file.path], { content })
       setSavedToast(true)
       onSaved()
       setTimeout(() => setSavedToast(false), 2000)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to save file')
+      setActionError(err instanceof ApiError ? err.message : 'Failed to save file')
     } finally {
       setSaving(false)
     }
-  }, [file, content, saving, onSaved])
+  }, [file, content, saving, onSaved, queryClient])
 
   useEffect(() => {
     if (!file) return

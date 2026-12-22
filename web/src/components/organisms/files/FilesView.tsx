@@ -1,4 +1,5 @@
-import type { MouseEvent } from 'react'
+import { useRef, type MouseEvent } from 'react'
+import { useVirtualizer } from '@tanstack/react-virtual'
 import type { FileEntry } from '../../../types/files'
 import { FileItemCard } from '../../molecules/FileItemCard'
 import { FileItemRow } from '../../molecules/FileItemRow'
@@ -13,6 +14,8 @@ interface FilesViewProps {
   onEmptyContextMenu: (e: MouseEvent) => void
 }
 
+const VIRTUAL_THRESHOLD = 50
+
 export function FilesView({
   entries,
   selectedPath,
@@ -22,8 +25,19 @@ export function FilesView({
   onEntryContextMenu,
   onEmptyContextMenu,
 }: FilesViewProps) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const useVirtualList = viewMode === 'list' && entries.length > VIRTUAL_THRESHOLD
+
+  const rowVirtualizer = useVirtualizer({
+    count: useVirtualList ? entries.length : 0,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 48,
+    overscan: 10,
+  })
+
   return (
     <div
+      ref={scrollRef}
       onContextMenu={(e) => {
         e.preventDefault()
         onEmptyContextMenu(e)
@@ -46,6 +60,43 @@ export function FilesView({
               }}
             />
           ))}
+        </div>
+      ) : useVirtualList ? (
+        <div
+          style={{
+            height: `${rowVirtualizer.getTotalSize()}px`,
+            width: '100%',
+            position: 'relative',
+          }}
+        >
+          {rowVirtualizer.getVirtualItems().map((vRow) => {
+            const entry = entries[vRow.index]
+            return (
+              <div
+                key={entry.path}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  transform: `translateY(${vRow.start}px)`,
+                }}
+                className="pb-1"
+              >
+                <FileItemRow
+                  entry={entry}
+                  selected={selectedPath === entry.path}
+                  onSelect={() => onSelect(entry)}
+                  onOpen={() => onOpen(entry)}
+                  onContextMenu={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    onEntryContextMenu(entry, e)
+                  }}
+                />
+              </div>
+            )
+          })}
         </div>
       ) : (
         <div className="flex flex-col gap-1">

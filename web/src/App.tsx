@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch, type AuthStatus } from './api/client'
 import { EchoServerLogo } from './components/EchoServerLogo'
 import { Button } from './components/ui'
@@ -7,27 +8,27 @@ import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
 
 export default function App() {
-  const [auth, setAuth] = useState<AuthStatus | null>(null)
-  const [loading, setLoading] = useState(true)
+  const queryClient = useQueryClient()
+
+  const {
+    data: auth,
+    isLoading: loading,
+    refetch,
+  } = useQuery({
+    queryKey: ['auth-status'],
+    queryFn: () => apiFetch<AuthStatus>('/api/auth/status'),
+    staleTime: 30_000,
+  })
 
   const refreshAuth = useCallback(async () => {
-    try {
-      const status = await apiFetch<AuthStatus>('/api/auth/status')
-      setAuth(status)
-    } catch {
-      setAuth(null)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    refreshAuth()
-  }, [refreshAuth])
+    await queryClient.invalidateQueries({ queryKey: ['auth-status'] })
+    await refetch()
+  }, [queryClient, refetch])
 
   async function handleLogout() {
     await apiFetch('/api/auth/logout', { method: 'POST' })
-    await refreshAuth()
+    queryClient.clear()
+    await refetch()
   }
 
   if (loading) {
@@ -45,7 +46,7 @@ export default function App() {
           <p className="text-sm font-medium text-red-400">
             Unable to connect to EchoServer daemon
           </p>
-          <Button variant="secondary" size="sm" className="mt-3" onClick={refreshAuth}>
+          <Button variant="secondary" size="sm" className="mt-3" onClick={() => refetch()}>
             Retry
           </Button>
         </div>
@@ -73,7 +74,9 @@ export default function App() {
       ip={auth.ip}
       username={auth.username ?? 'admin'}
       onUsernameUpdated={(next) =>
-        setAuth((prev) => (prev ? { ...prev, username: next } : prev))
+        queryClient.setQueryData<AuthStatus>(['auth-status'], (prev) =>
+          prev ? { ...prev, username: next } : prev,
+        )
       }
       onLogout={handleLogout}
     />

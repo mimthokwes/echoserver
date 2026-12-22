@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useVirtualizer } from '@tanstack/react-virtual'
 import { Download, Pause, Play, Trash2 } from 'lucide-react'
 
 interface ContainerLogsViewProps {
@@ -14,6 +15,13 @@ export function ContainerLogsView({
   const [paused, setPaused] = useState(false)
   const pausedRef = useRef(false)
   const logBoxRef = useRef<HTMLDivElement>(null)
+
+  const rowVirtualizer = useVirtualizer({
+    count: lines.length,
+    getScrollElement: () => logBoxRef.current,
+    estimateSize: () => 18,
+    overscan: 20,
+  })
 
   useEffect(() => {
     pausedRef.current = paused
@@ -60,10 +68,10 @@ export function ContainerLogsView({
   }, [containerId])
 
   useEffect(() => {
-    if (!paused && logBoxRef.current) {
-      logBoxRef.current.scrollTop = logBoxRef.current.scrollHeight
+    if (!paused && lines.length > 0) {
+      rowVirtualizer.scrollToIndex(lines.length - 1, { align: 'end' })
     }
-  }, [lines, paused])
+  }, [lines.length, paused, rowVirtualizer])
 
   function handleDownload() {
     const blob = new Blob([lines.join('\n')], { type: 'text/plain' })
@@ -119,12 +127,29 @@ export function ContainerLogsView({
         {lines.length === 0 ? (
           <span className="text-slate-500">Waiting for logs...</span>
         ) : (
-          <div className="min-w-max">
-            {lines.map((line, idx) => (
-              <div key={idx} className="whitespace-pre">
+          <div
+            style={{
+              height: `${rowVirtualizer.getTotalSize()}px`,
+              position: 'relative',
+              minWidth: 'max-content',
+            }}
+          >
+            {rowVirtualizer.getVirtualItems().map((vRow) => (
+              <div
+                key={vRow.key}
+                ref={rowVirtualizer.measureElement}
+                data-index={vRow.index}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  transform: `translateY(${vRow.start}px)`,
+                }}
+                className="whitespace-pre"
+              >
                 <span className="text-emerald-400">{serviceName}</span>
                 <span className="text-slate-600"> | </span>
-                <span>{line}</span>
+                <span>{lines[vRow.index]}</span>
               </div>
             ))}
           </div>
