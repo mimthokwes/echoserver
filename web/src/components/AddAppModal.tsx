@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { X } from 'lucide-react'
+import { ArrowLeft, X } from 'lucide-react'
 import { apiFetch, ApiError } from '../api/client'
 import type { EnvVar, PortMapping, VolumeMapping } from '../types/app'
 import { KeyValueEditor } from './molecules/KeyValueEditor'
@@ -62,52 +62,68 @@ export function AddAppModal({ open, onClose, onCreated }: AddAppModalProps) {
   }
 
   return (
-    <Modal open={open} onClose={onClose} maxWidthClass="max-w-2xl">
-      <form onSubmit={handleSubmit} className="flex flex-col max-h-[85vh]">
-        <div className="px-6 py-4 border-b border-[#1e293b] flex items-center justify-between">
-          <div>
-            <h3 className="text-base font-semibold text-slate-100">
-              Install / Add App
-            </h3>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Deploy a new Docker Compose stack to /DATA/Stacks
-            </p>
+    <Modal open={open} onClose={onClose} maxWidthClass="max-w-2xl" mobileFullScreen>
+      <form
+        onSubmit={handleSubmit}
+        className="h-full md:h-auto md:max-h-[85vh] flex flex-col bg-[#090d16] md:bg-transparent"
+      >
+        <div className="px-4 md:px-6 py-3 md:py-4 border-b border-[#1e293b] bg-[#0f172a] md:bg-transparent flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Back"
+              className="md:hidden h-11 w-11 shrink-0 rounded-xl border border-[#24324a] bg-[#151e32] flex items-center justify-center text-slate-200 cursor-pointer"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+            <div className="min-w-0">
+              <h3 className="text-sm md:text-base font-semibold text-slate-100 truncate">
+                Install / Add App
+              </h3>
+              <p className="text-[11px] text-slate-400 mt-0.5 truncate">
+                Deploy Compose stack to /DATA/Stacks
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="h-8 w-8 rounded-lg border border-[#24324a] bg-[#111827] hover:bg-[#1e293b] flex items-center justify-center text-slate-400 hover:text-slate-200 cursor-pointer"
+            aria-label="Close"
+            className="hidden md:flex h-8 w-8 rounded-lg border border-[#24324a] bg-[#111827] hover:bg-[#1e293b] items-center justify-center text-slate-400 hover:text-slate-200 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="px-6 pt-4 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setMode('form')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer ${
-              mode === 'form'
-                ? 'bg-[#2563eb] text-white'
-                : 'bg-[#151e32] text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Quick Form
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('yaml')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer ${
-              mode === 'yaml'
-                ? 'bg-[#2563eb] text-white'
-                : 'bg-[#151e32] text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Docker Compose YAML
-          </button>
+        <div className="px-4 md:px-6 pt-3 md:pt-4 shrink-0">
+          <div className="grid grid-cols-2 md:inline-flex items-center gap-1 rounded-xl border border-[#24324a] bg-[#0b1120] p-1 md:border-0 md:bg-transparent md:p-0 md:gap-2">
+            <button
+              type="button"
+              onClick={() => setMode('form')}
+              className={`h-9 md:h-auto md:px-3.5 md:py-1.5 rounded-lg md:rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                mode === 'form'
+                  ? 'bg-[#151e32] text-white md:bg-[#2563eb]'
+                  : 'text-slate-400 hover:text-slate-200 md:bg-[#151e32]'
+              }`}
+            >
+              Quick Form
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('yaml')}
+              className={`h-9 md:h-auto md:px-3.5 md:py-1.5 rounded-lg md:rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                mode === 'yaml'
+                  ? 'bg-[#151e32] text-white md:bg-[#2563eb]'
+                  : 'text-slate-400 hover:text-slate-200 md:bg-[#151e32]'
+              }`}
+            >
+              Compose YAML
+            </button>
+          </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-4 flex flex-col gap-4">
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 py-4 flex flex-col gap-4">
           <Input
             label="App / Stack Name"
             placeholder="my-app"
@@ -171,11 +187,22 @@ export function AddAppModal({ open, onClose, onCreated }: AddAppModalProps) {
           )}
         </div>
 
-        <div className="px-6 py-3.5 border-t border-[#1e293b] flex justify-end gap-2">
-          <Button type="button" variant="secondary" size="sm" onClick={onClose}>
+        <div className="px-4 md:px-6 py-3.5 border-t border-[#1e293b] bg-[#0f172a] md:bg-transparent flex justify-end gap-2 shrink-0 pb-[calc(0.875rem+env(safe-area-inset-bottom))] md:pb-3.5">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="hidden md:inline-flex"
+            onClick={onClose}
+          >
             Cancel
           </Button>
-          <Button type="submit" size="sm" disabled={deploying}>
+          <Button
+            type="submit"
+            size="sm"
+            className="w-full md:w-auto h-11 md:h-8"
+            disabled={deploying}
+          >
             {deploying ? 'Deploying...' : 'Deploy App'}
           </Button>
         </div>

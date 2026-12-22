@@ -4,21 +4,30 @@ import { PortMappingEditor } from '../../molecules/PortMappingEditor'
 
 interface AppSettingsTabProps {
   service: ComposeServiceConfig
+  containerId?: string | null
   editable: boolean
   onChange: (updater: (svc: ComposeServiceConfig) => ComposeServiceConfig) => void
 }
 
 export function AppSettingsTab({
   service,
+  containerId,
   editable,
   onChange,
 }: AppSettingsTabProps) {
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <label className="block text-xs font-medium text-slate-300 mb-1.5">
-          Docker Image
-        </label>
+        <div className="flex items-center justify-between gap-2 mb-1.5">
+          <label className="text-xs font-medium text-slate-300">
+            Docker Image
+          </label>
+          {containerId && (
+            <span className="md:hidden rounded-md border border-[#24324a] bg-[#0b1120] px-2 py-0.5 text-[10px] font-mono text-slate-400">
+              {containerId}
+            </span>
+          )}
+        </div>
         <input
           type="text"
           disabled={!editable}

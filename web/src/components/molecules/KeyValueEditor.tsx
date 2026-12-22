@@ -42,7 +42,11 @@ export function KeyValueEditor({
         {items.map((item, i) => (
           <div
             key={i}
-            className="grid grid-cols-[1fr_1fr_24px] gap-2 items-center"
+            className={`grid gap-1.5 md:gap-2 items-center ${
+              editable
+                ? 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_22px]'
+                : 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
+            }`}
           >
             <input
               placeholder={leftPlaceholder}
@@ -55,7 +59,7 @@ export function KeyValueEditor({
                   ),
                 )
               }
-              className="h-8 rounded-lg border border-[#24324a] bg-[#0b1120] px-2.5 text-xs text-slate-100 font-mono focus:border-[#2563eb] focus:outline-none disabled:opacity-60"
+              className="min-w-0 w-full h-10 md:h-8 rounded-lg border border-[#24324a] bg-[#0b1120] px-2.5 text-xs text-slate-100 font-mono focus:border-[#2563eb] focus:outline-none disabled:opacity-60"
             />
             <input
               placeholder={rightPlaceholder}
@@ -68,13 +72,13 @@ export function KeyValueEditor({
                   ),
                 )
               }
-              className="h-8 rounded-lg border border-[#24324a] bg-[#0b1120] px-2.5 text-xs text-slate-100 font-mono focus:border-[#2563eb] focus:outline-none disabled:opacity-60"
+              className="min-w-0 w-full h-10 md:h-8 rounded-lg border border-[#24324a] bg-[#0b1120] px-2.5 text-xs text-slate-100 font-mono focus:border-[#2563eb] focus:outline-none disabled:opacity-60"
             />
             {editable && (
               <button
                 type="button"
                 onClick={() => onChange(items.filter((_, idx) => idx !== i))}
-                className="h-7 w-6 flex items-center justify-center text-slate-500 hover:text-red-400 cursor-pointer"
+                className="h-8 w-[22px] flex items-center justify-center text-slate-500 hover:text-red-400 cursor-pointer"
               >
                 ×
               </button>
