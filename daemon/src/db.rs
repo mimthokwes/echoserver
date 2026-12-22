@@ -2,7 +2,7 @@ use std::{
     collections::HashMap,
     fs,
     path::Path,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, RwLock},
 };
 
 use rand::{RngCore, rngs::OsRng};
@@ -18,6 +18,7 @@ pub struct AppMeta {
 #[derive(Clone)]
 pub struct Db {
     conn: Arc<Mutex<Connection>>,
+    settings_cache: Arc<RwLock<HashMap<String, String>>>,
 }
 
 impl Db {
@@ -29,6 +30,8 @@ impl Db {
         conn.execute_batch(
             "
             PRAGMA journal_mode = WAL;
+            PRAGMA synchronous = NORMAL;
+            PRAGMA busy_timeout = 3000;
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
                 username TEXT NOT NULL,
@@ -43,8 +46,22 @@ impl Db {
         )
         .map_err(|e| format!("failed to initialize schema: {e}"))?;
 
+        let mut initial_settings = HashMap::new();
+        if let Ok(mut stmt) = conn.prepare("SELECT key, value FROM settings")
+            && let Ok(rows) = stmt.query_map([], |row| {
+                let k: String = row.get(0)?;
+                let v: String = row.get(1)?;
+                Ok((k, v))
+            })
+        {
+            for (k, v) in rows.flatten() {
+                initial_settings.insert(k, v);
+            }
+        }
+
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
+            settings_cache: Arc::new(RwLock::new(initial_settings)),
         })
     }
 
@@ -118,6 +135,9 @@ impl Db {
     }
 
     pub fn get_setting(&self, key: &str) -> Option<String> {
+        if let Ok(cache) = self.settings_cache.read() {
+            return cache.get(key).cloned();
+        }
         let conn = self.conn.lock().ok()?;
         conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |row| {
             row.get(0)
@@ -133,6 +153,10 @@ impl Db {
             [key, value],
         )
         .map_err(|e| format!("failed to save setting {key}: {e}"))?;
+        drop(conn);
+        if let Ok(mut cache) = self.settings_cache.write() {
+            cache.insert(key.to_string(), value.to_string());
+        }
         Ok(())
     }
 

@@ -1,4 +1,8 @@
-use std::net::UdpSocket;
+use std::{
+    net::UdpSocket,
+    sync::{Mutex, OnceLock},
+    time::{Duration as StdDuration, Instant},
+};
 
 use axum::{
     Json,
@@ -22,7 +26,19 @@ use super::{
     },
 };
 
+static HOST_IDENTITY_CACHE: OnceLock<Mutex<Option<(Instant, (String, String))>>> =
+    OnceLock::new();
+const HOST_IDENTITY_TTL: StdDuration = StdDuration::from_secs(60);
+
 pub fn get_host_identity() -> (String, String) {
+    let cache = HOST_IDENTITY_CACHE.get_or_init(|| Mutex::new(None));
+    if let Ok(guard) = cache.lock()
+        && let Some((cached_at, identity)) = &*guard
+        && cached_at.elapsed() < HOST_IDENTITY_TTL
+    {
+        return identity.clone();
+    }
+
     let hostname = std::fs::read_to_string("/etc/hostname")
         .ok()
         .map(|s| s.trim().to_string())
@@ -37,7 +53,11 @@ pub fn get_host_identity() -> (String, String) {
         .map(|addr| addr.ip().to_string())
         .unwrap_or_else(|_| "127.0.0.1".to_string());
 
-    (hostname, ip)
+    let identity = (hostname, ip);
+    if let Ok(mut guard) = cache.lock() {
+        *guard = Some((Instant::now(), identity.clone()));
+    }
+    identity
 }
 
 pub async fn status_handler(State(state): State<AppState>, jar: CookieJar) -> impl IntoResponse {
@@ -86,9 +106,11 @@ pub async fn register_handler(
         return err_resp(StatusCode::BAD_REQUEST, "Passwords do not match");
     }
 
-    let hash = match hash_password(&body.password) {
-        Ok(h) => h,
-        Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e),
+    let pw = body.password.clone();
+    let hash = match tokio::task::spawn_blocking(move || hash_password(&pw)).await {
+        Ok(Ok(h)) => h,
+        Ok(Err(e)) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e),
+        Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("task error: {e}")),
     };
 
     if let Err(e) = state.db.create_admin_user(username, &hash) {
@@ -123,7 +145,15 @@ pub async fn login_handler(
     };
 
     let (admin_username, admin_hash) = admin;
-    if body.username.trim() != admin_username || !verify_password(&body.password, &admin_hash) {
+    if body.username.trim() != admin_username {
+        return err_resp(StatusCode::UNAUTHORIZED, "Invalid username or password");
+    }
+    let pw = body.password.clone();
+    let hash_clone = admin_hash.clone();
+    let ok = tokio::task::spawn_blocking(move || verify_password(&pw, &hash_clone))
+        .await
+        .unwrap_or(false);
+    if !ok {
         return err_resp(StatusCode::UNAUTHORIZED, "Invalid username or password");
     }
 
@@ -179,8 +209,12 @@ pub async fn update_account_handler(
     }
 
     if let Some(new_pw) = body.new_password.as_deref() {
-        let cur_pw = body.current_password.as_deref().unwrap_or("");
-        if !verify_password(cur_pw, &current_hash) {
+        let cur_pw = body.current_password.clone().unwrap_or_default();
+        let hash_clone = current_hash.clone();
+        let ok = tokio::task::spawn_blocking(move || verify_password(&cur_pw, &hash_clone))
+            .await
+            .unwrap_or(false);
+        if !ok {
             return err_resp(StatusCode::UNAUTHORIZED, "Current password is incorrect");
         }
         if new_pw.len() < 6 {
@@ -189,9 +223,14 @@ pub async fn update_account_handler(
                 "New password must be at least 6 characters",
             );
         }
-        let new_hash = match hash_password(new_pw) {
-            Ok(h) => h,
-            Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e),
+        let new_pw_owned = new_pw.to_string();
+        let new_hash = match tokio::task::spawn_blocking(move || hash_password(&new_pw_owned)).await
+        {
+            Ok(Ok(h)) => h,
+            Ok(Err(e)) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e),
+            Err(e) => {
+                return err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("task error: {e}"));
+            }
         };
         if let Err(e) = state.db.update_admin_password(&new_hash) {
             return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e);

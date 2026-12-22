@@ -4,10 +4,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use bollard::{
-    Docker,
-    container::{ListContainersOptions, RemoveContainerOptions},
-};
+use bollard::container::{ListContainersOptions, RemoveContainerOptions};
 
 use crate::AppState;
 
@@ -63,8 +60,8 @@ pub async fn app_action_handler(
         };
     }
 
-    // Fallback: standalone container(s) via Bollard
-    let Ok(docker) = Docker::connect_with_local_defaults() else {
+    // Fallback: standalone container(s) via shared Bollard client
+    let Some(ref docker) = state.docker else {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
             Json(serde_json::json!({ "error": "Docker daemon unavailable" })),

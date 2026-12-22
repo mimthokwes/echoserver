@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use axum::{Json, extract::State, response::IntoResponse};
-use bollard::{Docker, container::ListContainersOptions};
+use bollard::container::ListContainersOptions;
 
 use crate::AppState;
 
@@ -92,8 +92,8 @@ pub async fn list_apps_handler(State(state): State<AppState>) -> impl IntoRespon
         }
     }
 
-    // 2. Query Docker daemon via Bollard
-    if let Ok(docker) = Docker::connect_with_local_defaults()
+    // 2. Query Docker daemon via shared Bollard client
+    if let Some(ref docker) = state.docker
         && let Ok(containers) = docker
             .list_containers(Some(ListContainersOptions::<String> {
                 all: true,

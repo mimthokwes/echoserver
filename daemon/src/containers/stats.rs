@@ -5,7 +5,10 @@ use std::{
 };
 
 use axum::{
-    extract::ws::{Message, WebSocket, WebSocketUpgrade},
+    extract::{
+        State,
+        ws::{Message, WebSocket, WebSocketUpgrade},
+    },
     response::IntoResponse,
 };
 use bollard::{
@@ -14,7 +17,12 @@ use bollard::{
 };
 use futures_util::StreamExt;
 use serde::Serialize;
-use tokio::task::JoinHandle;
+use tokio::{
+    sync::{Notify, broadcast},
+    task::JoinHandle,
+};
+
+use crate::AppState;
 
 #[derive(Clone, Serialize)]
 pub struct ContainerStatRow {
@@ -31,8 +39,131 @@ pub struct ContainerStatRow {
     pub pids: u64,
 }
 
-pub async fn docker_stats_ws_handler(ws: WebSocketUpgrade) -> impl IntoResponse {
-    ws.on_upgrade(handle_docker_stats_ws)
+#[derive(Clone)]
+pub struct DockerStatsHub {
+    tx: broadcast::Sender<Arc<str>>,
+    notify: Arc<Notify>,
+    latest: Arc<Mutex<Arc<str>>>,
+}
+
+impl DockerStatsHub {
+    pub fn spawn(docker: Option<Docker>) -> Self {
+        let (tx, _) = broadcast::channel::<Arc<str>>(8);
+        let notify = Arc::new(Notify::new());
+        let latest: Arc<Mutex<Arc<str>>> = Arc::new(Mutex::new("[]".into()));
+
+        if let Some(docker) = docker {
+            let tx_bg = tx.clone();
+            let notify_bg = notify.clone();
+            let latest_bg = latest.clone();
+
+            tokio::spawn(async move {
+                loop {
+                    // Sleep completely idle while no WebSocket subscriber is connected
+                    while tx_bg.receiver_count() == 0 {
+                        notify_bg.notified().await;
+                    }
+
+                    let shared: Arc<Mutex<BTreeMap<String, ContainerStatRow>>> =
+                        Arc::new(Mutex::new(BTreeMap::new()));
+                    let mut tasks: HashMap<String, JoinHandle<()>> = HashMap::new();
+                    let mut ticker = tokio::time::interval(Duration::from_secs(1));
+
+                    loop {
+                        ticker.tick().await;
+                        if tx_bg.receiver_count() == 0 {
+                            break;
+                        }
+
+                        let containers = docker
+                            .list_containers(Some(ListContainersOptions::<String> {
+                                all: false,
+                                ..Default::default()
+                            }))
+                            .await
+                            .unwrap_or_default();
+
+                        let mut active_ids = HashSet::new();
+                        for c in containers {
+                            let Some(cid) = c.id else { continue };
+                            let name = c
+                                .names
+                                .and_then(|n| n.into_iter().next())
+                                .map(|s| s.trim_start_matches('/').to_string())
+                                .unwrap_or_else(|| cid.chars().take(12).collect());
+                            active_ids.insert(cid.clone());
+
+                            let needs_spawn = tasks
+                                .get(&cid)
+                                .map(|h| h.is_finished())
+                                .unwrap_or(true);
+                            if needs_spawn {
+                                let handle = spawn_container_stat_stream(
+                                    docker.clone(),
+                                    cid.clone(),
+                                    name,
+                                    shared.clone(),
+                                );
+                                tasks.insert(cid, handle);
+                            }
+                        }
+
+                        tasks.retain(|cid, handle| {
+                            if active_ids.contains(cid) {
+                                true
+                            } else {
+                                handle.abort();
+                                false
+                            }
+                        });
+                        if let Ok(mut map) = shared.lock() {
+                            map.retain(|cid, _| active_ids.contains(cid));
+                        }
+
+                        let rows: Vec<ContainerStatRow> = shared
+                            .lock()
+                            .map(|m| m.values().cloned().collect())
+                            .unwrap_or_default();
+
+                        if let Ok(json) = serde_json::to_string(&rows) {
+                            let payload: Arc<str> = json.into();
+                            if let Ok(mut slot) = latest_bg.lock() {
+                                *slot = payload.clone();
+                            }
+                            let _ = tx_bg.send(payload);
+                        }
+                    }
+
+                    for (_, handle) in tasks {
+                        handle.abort();
+                    }
+                    if let Ok(mut slot) = latest_bg.lock() {
+                        *slot = "[]".into();
+                    }
+                }
+            });
+        }
+
+        Self { tx, notify, latest }
+    }
+
+    pub fn subscribe(&self) -> (Arc<str>, broadcast::Receiver<Arc<str>>) {
+        let rx = self.tx.subscribe();
+        self.notify.notify_one();
+        let initial = self
+            .latest
+            .lock()
+            .map(|s| s.clone())
+            .unwrap_or_else(|_| "[]".into());
+        (initial, rx)
+    }
+}
+
+pub async fn docker_stats_ws_handler(
+    ws: WebSocketUpgrade,
+    State(state): State<AppState>,
+) -> impl IntoResponse {
+    ws.on_upgrade(move |socket| handle_docker_stats_ws(socket, state))
 }
 
 fn spawn_container_stat_stream(
@@ -126,76 +257,32 @@ fn spawn_container_stat_stream(
     })
 }
 
-async fn handle_docker_stats_ws(mut socket: WebSocket) {
-    let Ok(docker) = Docker::connect_with_local_defaults() else {
+async fn handle_docker_stats_ws(mut socket: WebSocket, state: AppState) {
+    if state.docker.is_none() {
         let _ = socket.send(Message::Text("[]".into())).await;
         return;
-    };
+    }
 
-    let shared: Arc<Mutex<BTreeMap<String, ContainerStatRow>>> =
-        Arc::new(Mutex::new(BTreeMap::new()));
-    let mut tasks: HashMap<String, JoinHandle<()>> = HashMap::new();
-    let mut ticker = tokio::time::interval(Duration::from_secs(1));
+    let (initial, mut rx) = state.docker_stats_hub.subscribe();
+    if socket
+        .send(Message::Text(initial.to_string().into()))
+        .await
+        .is_err()
+    {
+        return;
+    }
 
     loop {
         tokio::select! {
-            _ = ticker.tick() => {
-                let containers = docker
-                    .list_containers(Some(ListContainersOptions::<String> {
-                        all: false,
-                        ..Default::default()
-                    }))
-                    .await
-                    .unwrap_or_default();
-
-                let mut active_ids = HashSet::new();
-                for c in containers {
-                    let Some(cid) = c.id else { continue };
-                    let name = c
-                        .names
-                        .and_then(|n| n.into_iter().next())
-                        .map(|s| s.trim_start_matches('/').to_string())
-                        .unwrap_or_else(|| cid.chars().take(12).collect());
-                    active_ids.insert(cid.clone());
-
-                    let needs_spawn = tasks
-                        .get(&cid)
-                        .map(|h| h.is_finished())
-                        .unwrap_or(true);
-                    if needs_spawn {
-                        let handle = spawn_container_stat_stream(
-                            docker.clone(),
-                            cid.clone(),
-                            name,
-                            shared.clone(),
-                        );
-                        tasks.insert(cid, handle);
+            res = rx.recv() => {
+                match res {
+                    Ok(payload) => {
+                        if socket.send(Message::Text(payload.to_string().into())).await.is_err() {
+                            break;
+                        }
                     }
-                }
-
-                // Clean up tasks & rows for stopped containers
-                tasks.retain(|cid, handle| {
-                    if active_ids.contains(cid) {
-                        true
-                    } else {
-                        handle.abort();
-                        false
-                    }
-                });
-                if let Ok(mut map) = shared.lock() {
-                    map.retain(|cid, _| active_ids.contains(cid));
-                }
-
-                let rows: Vec<ContainerStatRow> = shared
-                    .lock()
-                    .map(|m| m.values().cloned().collect())
-                    .unwrap_or_default();
-
-                let Ok(json) = serde_json::to_string(&rows) else {
-                    break;
-                };
-                if socket.send(Message::Text(json.into())).await.is_err() {
-                    break;
+                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(broadcast::error::RecvError::Closed) => break,
                 }
             }
             msg = socket.recv() => {
@@ -204,9 +291,5 @@ async fn handle_docker_stats_ws(mut socket: WebSocket) {
                 }
             }
         }
-    }
-
-    for (_, handle) in tasks {
-        handle.abort();
     }
 }

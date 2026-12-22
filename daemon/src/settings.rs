@@ -422,7 +422,12 @@ pub async fn power_handler(
         }
     };
 
-    if !crate::auth::verify_password(&body.password, &admin.1) {
+    let pw = body.password.clone();
+    let hash = admin.1;
+    let valid = tokio::task::spawn_blocking(move || crate::auth::verify_password(&pw, &hash))
+        .await
+        .unwrap_or(false);
+    if !valid {
         return (
             StatusCode::UNAUTHORIZED,
             Json(serde_json::json!({ "error": "Incorrect password" })),

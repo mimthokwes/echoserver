@@ -1,22 +1,25 @@
 use axum::{
     extract::{
-        Path,
+        Path, State,
         ws::{Message, WebSocket, WebSocketUpgrade},
     },
     response::IntoResponse,
 };
-use bollard::{Docker, container::LogsOptions};
+use bollard::container::LogsOptions;
 use futures_util::StreamExt;
+
+use crate::AppState;
 
 pub async fn logs_ws_handler(
     ws: WebSocketUpgrade,
+    State(state): State<AppState>,
     Path(container_id): Path<String>,
 ) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| handle_logs_ws(socket, container_id))
+    ws.on_upgrade(move |socket| handle_logs_ws(socket, state, container_id))
 }
 
-async fn handle_logs_ws(mut socket: WebSocket, container_id: String) {
-    let Ok(docker) = Docker::connect_with_local_defaults() else {
+async fn handle_logs_ws(mut socket: WebSocket, state: AppState, container_id: String) {
+    let Some(docker) = state.docker.clone() else {
         let _ = socket
             .send(Message::Text("Docker daemon unavailable\n".into()))
             .await;

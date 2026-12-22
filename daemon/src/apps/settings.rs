@@ -6,7 +6,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use bollard::{Docker, container::ListContainersOptions};
+use bollard::container::ListContainersOptions;
 
 use crate::AppState;
 
@@ -54,10 +54,10 @@ pub async fn get_compose_handler(
     let compose_file = find_compose_file(&stacks_dir, &app_id);
 
     // Fetch live containers for status & IDs
-    let docker = Docker::connect_with_local_defaults().ok();
+    let docker = state.docker.as_ref();
     let mut container_map: BTreeMap<String, (String, String, bool, String, Option<String>)> =
         BTreeMap::new();
-    if let Some(ref docker) = docker
+    if let Some(docker) = docker
         && let Ok(list) = docker
             .list_containers(Some(ListContainersOptions::<String> {
                 all: true,
@@ -229,7 +229,7 @@ pub async fn get_compose_handler(
         let mut volumes = Vec::new();
         let mut environment = Vec::new();
 
-        if let Some(ref docker) = docker
+        if let Some(docker) = docker
             && !full_id.is_empty()
             && let Ok(info) = docker.inspect_container(&full_id, None).await
         {

@@ -1,17 +1,16 @@
 use axum::{
     extract::{
-        Path,
+        Path, State,
         ws::{Message, WebSocket, WebSocketUpgrade},
     },
     response::IntoResponse,
 };
-use bollard::{
-    Docker,
-    exec::{CreateExecOptions, ResizeExecOptions, StartExecResults},
-};
+use bollard::exec::{CreateExecOptions, ResizeExecOptions, StartExecResults};
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use tokio::io::AsyncWriteExt;
+
+use crate::AppState;
 
 #[derive(Deserialize)]
 struct ResizePayload {
@@ -23,13 +22,14 @@ struct ResizePayload {
 
 pub async fn exec_ws_handler(
     ws: WebSocketUpgrade,
+    State(state): State<AppState>,
     Path(container_id): Path<String>,
 ) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| handle_exec_ws(socket, container_id))
+    ws.on_upgrade(move |socket| handle_exec_ws(socket, state, container_id))
 }
 
-async fn handle_exec_ws(mut socket: WebSocket, container_id: String) {
-    let Ok(docker) = Docker::connect_with_local_defaults() else {
+async fn handle_exec_ws(mut socket: WebSocket, state: AppState, container_id: String) {
+    let Some(docker) = state.docker.clone() else {
         let _ = socket
             .send(Message::Text("Docker daemon unavailable\r\n".into()))
             .await;

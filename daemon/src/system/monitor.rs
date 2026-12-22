@@ -1,6 +1,6 @@
 use std::{
     sync::{Arc, Mutex},
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use sysinfo::{Components, Disks, Networks, System};
@@ -10,17 +10,20 @@ use super::{
     storage::disk_usage_bytes,
 };
 
+const SNAPSHOT_TTL: Duration = Duration::from_millis(1500);
+
 pub struct SystemMonitor {
     sys: System,
     networks: Networks,
     pub(super) disks: Disks,
     components: Components,
     last_sample: Instant,
+    cached: Option<(Instant, SystemStatus, Arc<str>)>,
 }
 
 impl SystemMonitor {
     pub fn new() -> Arc<Mutex<Self>> {
-        let mut sys = System::new_all();
+        let mut sys = System::new();
         sys.refresh_cpu_usage();
         sys.refresh_memory();
         let networks = Networks::new_with_refreshed_list();
@@ -33,7 +36,28 @@ impl SystemMonitor {
             disks,
             components,
             last_sample: Instant::now(),
+            cached: None,
         }))
+    }
+
+    pub fn sample_cached(&mut self) -> SystemStatus {
+        if let Some((at, ref status, _)) = self.cached
+            && at.elapsed() < SNAPSHOT_TTL
+        {
+            return status.clone();
+        }
+        self.sample()
+    }
+
+    pub fn sample_json(&mut self) -> Arc<str> {
+        let status = self.sample();
+        if let Some((_, _, ref json)) = self.cached {
+            return json.clone();
+        }
+        let s: Arc<str> = serde_json::to_string(&status)
+            .unwrap_or_else(|_| "{}".to_string())
+            .into();
+        s
     }
 
     pub fn sample(&mut self) -> SystemStatus {
@@ -101,7 +125,7 @@ impl SystemMonitor {
 
         let load = System::load_average();
 
-        SystemStatus {
+        let status = SystemStatus {
             cpu_percent,
             temp_celsius,
             ram_used_bytes: ram_used,
@@ -112,7 +136,12 @@ impl SystemMonitor {
             uptime_seconds: System::uptime(),
             load_avg_1m: load.one,
             storage,
-        }
+        };
+        let json: Arc<str> = serde_json::to_string(&status)
+            .unwrap_or_else(|_| "{}".to_string())
+            .into();
+        self.cached = Some((now, status.clone(), json));
+        status
     }
 }
 

@@ -10,6 +10,7 @@ mod system;
 
 use std::{
     net::SocketAddr,
+    path::PathBuf,
     sync::{Arc, Mutex},
     time::Instant,
 };
@@ -21,8 +22,10 @@ use axum::{
     response::Response,
     routing::{get, patch, post},
 };
+use bollard::Docker;
 use clap::Parser;
 use serde::Serialize;
+use tokio::sync::broadcast;
 use tower_http::cors::CorsLayer;
 use tracing_subscriber::{
     EnvFilter,
@@ -39,14 +42,20 @@ impl FormatTime for LocalTimer {
     }
 }
 
-use crate::{config::AppConfig, db::Db, system::SystemMonitor};
+use crate::{
+    config::AppConfig, containers::DockerStatsHub, db::Db, system::SystemMonitor,
+};
 
 #[derive(Clone)]
 pub struct AppState {
     pub config: AppConfig,
+    pub canonical_data_dir: PathBuf,
     pub db: Db,
     pub jwt_secret: String,
+    pub docker: Option<Docker>,
     pub monitor: Arc<Mutex<SystemMonitor>>,
+    pub system_tx: broadcast::Sender<Arc<str>>,
+    pub docker_stats_hub: DockerStatsHub,
 }
 
 #[derive(Serialize)]
@@ -92,17 +101,32 @@ async fn main() {
 
     let cfg = AppConfig::parse();
     let state_dir = cfg.resolved_state_dir();
+    let _ = std::fs::create_dir_all(cfg.data_dir.join("Stacks"));
+    let _ = std::fs::create_dir_all(cfg.data_dir.join("Downloads"));
+    let _ = std::fs::create_dir_all(cfg.data_dir.join("Media"));
+    let canonical_data_dir =
+        std::fs::canonicalize(&cfg.data_dir).unwrap_or_else(|_| cfg.data_dir.clone());
+
     let db = Db::open(&state_dir).expect("failed to initialize database");
     let jwt_secret = db
         .get_or_create_jwt_secret()
         .expect("failed to load jwt secret");
+    let docker = Docker::connect_with_local_defaults().ok();
+    let docker_stats_hub = DockerStatsHub::spawn(docker.clone());
+    let monitor = SystemMonitor::new();
+    let (system_tx, _) = broadcast::channel::<Arc<str>>(8);
 
-    let state = AppState {
+    let mut state = AppState {
         config: cfg.clone(),
+        canonical_data_dir,
         db,
         jwt_secret,
-        monitor: SystemMonitor::new(),
+        docker,
+        monitor,
+        system_tx,
+        docker_stats_hub,
     };
+    state.system_tx = system::spawn_system_collector(state.clone());
 
     system::spawn_usb_automount(state.clone());
 
