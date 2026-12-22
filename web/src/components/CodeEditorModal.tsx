@@ -164,6 +164,7 @@ export function CodeEditorModal({
             <textarea
               ref={textareaRef}
               value={content}
+              wrap="off"
               spellCheck={false}
               onChange={(e) => setContent(e.target.value)}
               onScroll={(e) => {
@@ -184,7 +185,7 @@ export function CodeEditorModal({
                   })
                 }
               }}
-              className="flex-1 w-full h-full resize-none bg-transparent p-4 font-mono text-xs leading-6 text-slate-100 focus:outline-none overflow-auto"
+              className="flex-1 w-full h-full resize-none whitespace-pre bg-transparent p-4 font-mono text-xs leading-6 text-slate-100 focus:outline-none overflow-auto"
             />
           </>
         )}

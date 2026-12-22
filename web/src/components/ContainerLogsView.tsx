@@ -13,7 +13,7 @@ export function ContainerLogsView({
   const [lines, setLines] = useState<string[]>([])
   const [paused, setPaused] = useState(false)
   const pausedRef = useRef(false)
-  const bottomRef = useRef<HTMLDivElement>(null)
+  const logBoxRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     pausedRef.current = paused
@@ -41,8 +41,8 @@ export function ContainerLogsView({
   }, [containerId])
 
   useEffect(() => {
-    if (!paused) {
-      bottomRef.current?.scrollIntoView({ behavior: 'auto' })
+    if (!paused && logBoxRef.current) {
+      logBoxRef.current.scrollTop = logBoxRef.current.scrollHeight
     }
   }, [lines, paused])
 
@@ -93,19 +93,23 @@ export function ContainerLogsView({
         </button>
       </div>
 
-      <div className="h-80 overflow-y-auto rounded-xl border border-[#24324a] bg-[#05080f] p-4 font-mono text-[11px] leading-relaxed text-slate-300">
+      <div
+        ref={logBoxRef}
+        className="h-80 overflow-auto rounded-xl border border-[#24324a] bg-[#05080f] p-4 font-mono text-[11px] leading-relaxed text-slate-300"
+      >
         {lines.length === 0 ? (
           <span className="text-slate-500">Waiting for logs...</span>
         ) : (
-          lines.map((line, idx) => (
-            <div key={idx} className="whitespace-pre-wrap break-all">
-              <span className="text-emerald-400">{serviceName}</span>
-              <span className="text-slate-600"> | </span>
-              <span>{line}</span>
-            </div>
-          ))
+          <div className="min-w-max">
+            {lines.map((line, idx) => (
+              <div key={idx} className="whitespace-pre">
+                <span className="text-emerald-400">{serviceName}</span>
+                <span className="text-slate-600"> | </span>
+                <span>{line}</span>
+              </div>
+            ))}
+          </div>
         )}
-        <div ref={bottomRef} />
       </div>
     </div>
   )
