@@ -17,6 +17,7 @@ interface AppCardMenuProps {
   hostIp: string
   visible?: boolean
   onActionComplete: () => void
+  onPendingActionChange?: (action: string | null) => void
   onManage: (app: AppSummary) => void
   onError: (msg: string) => void
 }
@@ -26,6 +27,7 @@ export function AppCardMenu({
   hostIp,
   visible = false,
   onActionComplete,
+  onPendingActionChange,
   onManage,
   onError,
 }: AppCardMenuProps) {
@@ -74,6 +76,7 @@ export function AppCardMenu({
 
   async function runAction(action: string, removeData = false) {
     setBusy(action)
+    onPendingActionChange?.(action)
     try {
       await apiFetch(`/api/apps/${encodeURIComponent(app.id)}/action`, {
         method: 'POST',
@@ -86,6 +89,7 @@ export function AppCardMenu({
       onError(err instanceof ApiError ? err.message : `Failed to ${action}`)
     } finally {
       setBusy(null)
+      onPendingActionChange?.(null)
     }
   }
 
