@@ -40,6 +40,23 @@ impl SystemMonitor {
         }))
     }
 
+    pub fn disks_snapshot(&mut self) -> Vec<(std::path::PathBuf, String, String, u64, u64, bool)> {
+        self.disks.refresh(false);
+        self.disks
+            .iter()
+            .map(|d| {
+                (
+                    d.mount_point().to_path_buf(),
+                    d.name().to_string_lossy().to_string(),
+                    d.file_system().to_string_lossy().to_string(),
+                    d.total_space(),
+                    d.available_space(),
+                    d.is_removable(),
+                )
+            })
+            .collect()
+    }
+
     pub fn sample_cached(&mut self) -> SystemStatus {
         if let Some((at, ref status, _)) = self.cached
             && at.elapsed() < SNAPSHOT_TTL

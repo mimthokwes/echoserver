@@ -9,7 +9,6 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use sysinfo::Disks;
 use tokio::process::Command;
 
 use crate::AppState;
@@ -121,42 +120,39 @@ pub async fn locations_handler(State(state): State<AppState>) -> impl IntoRespon
     ];
     shortcuts.extend(data_dir_shortcuts(&data));
 
-    let disks = Disks::new_with_refreshed_list();
     let labels = device_label_map();
     let media_dir = data.join("Media");
     let mut seen_mounts = HashSet::new();
     let mut externals = Vec::new();
     let mut used_bytes = 0u64;
     let mut total_bytes = 1u64;
+    let disk_snapshots: Vec<(PathBuf, String, String, u64, u64, bool)> = {
+        let mut mon = state.monitor.lock().expect("monitor lock poisoned");
+        mon.disks_snapshot()
+    };
 
-    for d in &disks {
-        let mp = d.mount_point().to_string_lossy().to_string();
+    for (mount_point, dev_name, fs_type, d_total, d_avail, is_removable) in disk_snapshots {
+        let mp = mount_point.to_string_lossy().to_string();
         if mp == "/" {
-            let (used, total) = crate::system::disk_usage_bytes(
-                d.mount_point(),
-                d.total_space(),
-                d.available_space(),
-            );
+            let (used, total) = crate::system::disk_usage_bytes(&mount_point, d_total, d_avail);
             total_bytes = total;
             used_bytes = used;
             continue;
         }
 
-        let dev_name = d.name().to_string_lossy();
-        let fs_type = d.file_system().to_string_lossy();
         if is_excluded_mount(&mp, &dev_name, &fs_type) {
             continue;
         }
 
-        let is_external_mount = d.is_removable()
+        let is_external_mount = is_removable
             || mp.starts_with("/media/")
             || mp.starts_with("/mnt/")
             || mp.starts_with("/run/media/")
-            || d.mount_point().starts_with(&media_dir);
+            || mount_point.starts_with(&media_dir);
 
         if is_external_mount && seen_mounts.insert(mp.clone()) {
-            let name = resolve_disk_label(&dev_name, d.mount_point(), &labels);
-            let gb = d.total_space() as f64 / (1024.0 * 1024.0 * 1024.0);
+            let name = resolve_disk_label(&dev_name, &mount_point, &labels);
+            let gb = d_total as f64 / (1024.0 * 1024.0 * 1024.0);
             externals.push(FileLocation {
                 id: mp.clone(),
                 label: format!("{name} ({gb:.0}G)"),

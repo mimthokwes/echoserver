@@ -180,8 +180,37 @@ pub async fn delete_wallpaper_handler(State(state): State<AppState>) -> impl Int
     Json(read_settings(&state))
 }
 
-pub async fn serve_wallpaper_handler(State(state): State<AppState>) -> Response {
+pub async fn serve_wallpaper_handler(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> Response {
     let target = state.config.resolved_state_dir().join("wallpaper.bin");
+    let Ok(meta) = tokio::fs::metadata(&target).await else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let etag = format!("\"{:x}-{:x}\"", meta.len(), mtime);
+
+    if headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v == etag)
+    {
+        return (
+            StatusCode::NOT_MODIFIED,
+            [
+                (header::ETAG, etag),
+                (header::CACHE_CONTROL, "private, max-age=3600".to_string()),
+            ],
+        )
+            .into_response();
+    }
+
     let Ok(bytes) = tokio::fs::read(&target).await else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -194,7 +223,8 @@ pub async fn serve_wallpaper_handler(State(state): State<AppState>) -> Response 
         StatusCode::OK,
         [
             (header::CONTENT_TYPE, mime),
-            (header::CACHE_CONTROL, "no-store".to_string()),
+            (header::ETAG, etag),
+            (header::CACHE_CONTROL, "private, max-age=3600".to_string()),
         ],
         bytes,
     )

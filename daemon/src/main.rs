@@ -26,7 +26,7 @@ use bollard::Docker;
 use clap::Parser;
 use serde::Serialize;
 use tokio::sync::broadcast;
-use tower_http::cors::CorsLayer;
+use tower_http::{compression::CompressionLayer, cors::CorsLayer};
 use tracing_subscriber::{
     EnvFilter,
     fmt::{format::Writer, time::FormatTime},
@@ -80,7 +80,11 @@ async fn access_log(req: Request, next: Next) -> Response {
     let resp = next.run(req).await;
     let status = resp.status().as_u16();
     let ms = start.elapsed().as_millis();
-    tracing::info!("{method} {path} -> {status} ({ms}ms)");
+    if path.starts_with("/assets/") || path.starts_with("/icons/") || path.starts_with("/ws/") {
+        tracing::debug!("{method} {path} -> {status} ({ms}ms)");
+    } else {
+        tracing::info!("{method} {path} -> {status} ({ms}ms)");
+    }
     resp
 }
 
@@ -226,6 +230,7 @@ async fn main() {
         .nest("/ws", ws_routes)
         .fallback(embed::static_handler)
         .with_state(state)
+        .layer(CompressionLayer::new())
         .layer(CorsLayer::permissive())
         .layer(middleware::from_fn(access_log));
 

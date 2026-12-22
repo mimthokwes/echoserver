@@ -9,11 +9,7 @@ use axum::{
 use crate::AppState;
 
 pub(super) fn canonical_data_dir(state: &AppState) -> PathBuf {
-    let data = &state.config.data_dir;
-    let _ = std::fs::create_dir_all(data.join("Stacks"));
-    let _ = std::fs::create_dir_all(data.join("Downloads"));
-    let _ = std::fs::create_dir_all(data.join("Media"));
-    std::fs::canonicalize(data).unwrap_or_else(|_| data.clone())
+    state.canonical_data_dir.clone()
 }
 
 pub(super) fn err(status: StatusCode, msg: impl Into<String>) -> Response {

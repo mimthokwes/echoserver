@@ -1,4 +1,9 @@
-use std::collections::BTreeMap;
+use std::{
+    collections::{BTreeMap, HashMap},
+    path::{Path, PathBuf},
+    sync::{Mutex, OnceLock},
+    time::UNIX_EPOCH,
+};
 
 use axum::{Json, extract::State, response::IntoResponse};
 use bollard::container::ListContainersOptions;
@@ -36,6 +41,51 @@ fn make_initials(name: &str) -> String {
     s.chars().take(2).collect::<String>().to_uppercase()
 }
 
+static COMPOSE_IMAGES_CACHE: OnceLock<Mutex<HashMap<PathBuf, (u64, u64, Vec<String>)>>> =
+    OnceLock::new();
+
+fn read_compose_images_cached(fpath: &Path) -> Vec<String> {
+    let Ok(meta) = std::fs::metadata(fpath) else {
+        return Vec::new();
+    };
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let len = meta.len();
+
+    let cache = COMPOSE_IMAGES_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(guard) = cache.lock()
+        && let Some((c_mtime, c_len, imgs)) = guard.get(fpath)
+        && *c_mtime == mtime
+        && *c_len == len
+    {
+        return imgs.clone();
+    }
+
+    let mut imgs = Vec::new();
+    if let Ok(raw) = std::fs::read_to_string(fpath)
+        && let Ok(doc) = serde_yaml::from_str::<serde_yaml::Value>(&raw)
+        && let Some(svcs) = doc.get("services").and_then(|v| v.as_mapping())
+    {
+        for (_, svc) in svcs {
+            if let Some(img) = svc.get("image").and_then(|x| x.as_str()) {
+                let s = img.to_string();
+                if !imgs.contains(&s) {
+                    imgs.push(s);
+                }
+            }
+        }
+    }
+
+    if let Ok(mut guard) = cache.lock() {
+        guard.insert(fpath.to_path_buf(), (mtime, len, imgs.clone()));
+    }
+    imgs
+}
+
 pub async fn list_apps_handler(State(state): State<AppState>) -> impl IntoResponse {
     let stacks_dir = state.config.resolved_stacks_dir();
     let mut grouped: BTreeMap<String, AppSummary> = BTreeMap::new();
@@ -44,52 +94,55 @@ pub async fn list_apps_handler(State(state): State<AppState>) -> impl IntoRespon
     let mut total_containers = 0usize;
     let mut running_containers = 0usize;
 
-    // 1. Scan stacks directory for compose projects
-    if let Ok(entries) = std::fs::read_dir(&stacks_dir) {
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_dir()
-                && (path.join("docker-compose.yml").exists()
-                    || path.join("docker-compose.yaml").exists()
-                    || path.join("compose.yml").exists())
-                && let Some(name) = path.file_name().and_then(|n| n.to_str())
-            {
-                let id = name.to_string();
-                let mut images = Vec::new();
-                for fname in ["docker-compose.yml", "docker-compose.yaml", "compose.yml"] {
-                    let fpath = path.join(fname);
-                    if fpath.exists()
-                        && let Ok(raw) = std::fs::read_to_string(&fpath)
-                        && let Ok(doc) = serde_yaml::from_str::<serde_yaml::Value>(&raw)
-                        && let Some(svcs) = doc.get("services").and_then(|v| v.as_mapping())
-                    {
-                        for (_, svc) in svcs {
-                            if let Some(img) = svc.get("image").and_then(|x| x.as_str()) {
-                                let s = img.to_string();
+    // 1. Scan stacks directory for compose projects (cached by mtime + size)
+    let stacks_clone = stacks_dir.clone();
+    let scanned = tokio::task::spawn_blocking(move || {
+        let mut items: Vec<(String, Vec<String>)> = Vec::new();
+        if let Ok(entries) = std::fs::read_dir(&stacks_clone) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir()
+                    && (path.join("docker-compose.yml").exists()
+                        || path.join("docker-compose.yaml").exists()
+                        || path.join("compose.yml").exists())
+                    && let Some(name) = path.file_name().and_then(|n| n.to_str())
+                {
+                    let mut images = Vec::new();
+                    for fname in ["docker-compose.yml", "docker-compose.yaml", "compose.yml"] {
+                        let fpath = path.join(fname);
+                        if fpath.exists() {
+                            for s in read_compose_images_cached(&fpath) {
                                 if !images.contains(&s) {
                                     images.push(s);
                                 }
                             }
                         }
                     }
+                    items.push((name.to_string(), images));
                 }
-                grouped.insert(
-                    id.clone(),
-                    AppSummary {
-                        id: id.clone(),
-                        name: id.clone(),
-                        icon_url: None,
-                        initials: make_initials(&id),
-                        color: pick_color(&id),
-                        running_count: 0,
-                        total_count: 0,
-                        url_port: None,
-                        has_compose: true,
-                        images,
-                    },
-                );
             }
         }
+        items
+    })
+    .await
+    .unwrap_or_default();
+
+    for (id, images) in scanned {
+        grouped.insert(
+            id.clone(),
+            AppSummary {
+                id: id.clone(),
+                name: id.clone(),
+                icon_url: None,
+                initials: make_initials(&id),
+                color: pick_color(&id),
+                running_count: 0,
+                total_count: 0,
+                url_port: None,
+                has_compose: true,
+                images,
+            },
+        );
     }
 
     // 2. Query Docker daemon via shared Bollard client

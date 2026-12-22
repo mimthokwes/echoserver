@@ -25,47 +25,59 @@ pub async fn list_files_handler(
         .map(PathBuf::from)
         .unwrap_or(default_dir);
 
-    let Ok(read_dir) = std::fs::read_dir(&target) else {
+    let target_clone = target.clone();
+    let res = tokio::task::spawn_blocking(move || -> Option<Vec<FileEntry>> {
+        let read_dir = std::fs::read_dir(&target_clone).ok()?;
+        let mut keyed: Vec<(bool, String, FileEntry)> = Vec::new();
+        let mut dir_count_budget = 64usize;
+
+        for item in read_dir.flatten() {
+            let path = item.path();
+            let name = item.file_name().to_string_lossy().to_string();
+            let Ok(meta) = item.metadata() else {
+                continue;
+            };
+            let is_dir = meta.is_dir();
+            let item_count = if is_dir && dir_count_budget > 0 {
+                dir_count_budget -= 1;
+                std::fs::read_dir(&path)
+                    .ok()
+                    .map(|rd| rd.take(1000).count())
+            } else {
+                None
+            };
+            let ext = if is_dir {
+                String::new()
+            } else {
+                path.extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or("FILE")
+                    .to_uppercase()
+            };
+
+            let sort_key = name.to_lowercase();
+            keyed.push((
+                !is_dir,
+                sort_key,
+                FileEntry {
+                    name,
+                    path: path.to_string_lossy().to_string(),
+                    is_dir,
+                    size: meta.len(),
+                    item_count,
+                    ext,
+                },
+            ));
+        }
+
+        keyed.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        Some(keyed.into_iter().map(|(_, _, e)| e).collect())
+    })
+    .await;
+
+    let Some(entries) = res.ok().flatten() else {
         return err(StatusCode::NOT_FOUND, "Directory not found or unreadable");
     };
-
-    let mut entries = Vec::new();
-    for item in read_dir.flatten() {
-        let path = item.path();
-        let name = item.file_name().to_string_lossy().to_string();
-        let Ok(meta) = item.metadata() else {
-            continue;
-        };
-        let is_dir = meta.is_dir();
-        let item_count = if is_dir {
-            std::fs::read_dir(&path).ok().map(|rd| rd.count())
-        } else {
-            None
-        };
-        let ext = if is_dir {
-            String::new()
-        } else {
-            path.extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("FILE")
-                .to_uppercase()
-        };
-
-        entries.push(FileEntry {
-            name,
-            path: path.to_string_lossy().to_string(),
-            is_dir,
-            size: meta.len(),
-            item_count,
-            ext,
-        });
-    }
-
-    entries.sort_by(|a, b| {
-        b.is_dir
-            .cmp(&a.is_dir)
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-    });
 
     Json(ListFilesResponse {
         path: target.to_string_lossy().to_string(),

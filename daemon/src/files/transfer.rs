@@ -9,12 +9,17 @@ use std::{
 
 use axum::{
     Json,
+    body::Body,
     extract::{Multipart, Query, State},
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
 };
 use image::{ImageFormat, ImageReader};
-use tokio::sync::Semaphore;
+use tokio::{
+    io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt, BufWriter},
+    sync::Semaphore,
+};
+use tokio_util::io::ReaderStream;
 
 use crate::AppState;
 
@@ -39,7 +44,7 @@ pub async fn upload_handler(
     }
 
     let mut uploaded = 0usize;
-    while let Ok(Some(field)) = multipart.next_field().await {
+    while let Ok(Some(mut field)) = multipart.next_field().await {
         let Some(filename) = field.file_name().map(str::to_string) else {
             continue;
         };
@@ -56,10 +61,17 @@ pub async fn upload_handler(
         if let Some(parent) = target_path.parent() {
             let _ = tokio::fs::create_dir_all(parent).await;
         }
-        let Ok(bytes) = field.bytes().await else {
-            return err(StatusCode::BAD_REQUEST, "Failed to read upload stream");
+        let file = match tokio::fs::File::create(&target_path).await {
+            Ok(f) => f,
+            Err(e) => return err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
         };
-        if let Err(e) = tokio::fs::write(&target_path, &bytes).await {
+        let mut writer = BufWriter::with_capacity(64 * 1024, file);
+        while let Ok(Some(chunk)) = field.chunk().await {
+            if let Err(e) = writer.write_all(&chunk).await {
+                return err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string());
+            }
+        }
+        if let Err(e) = writer.flush().await {
             return err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string());
         }
         uploaded += 1;
@@ -68,16 +80,46 @@ pub async fn upload_handler(
     Json(serde_json::json!({ "ok": true, "uploaded": uploaded })).into_response()
 }
 
-pub async fn download_handler(Query(query): Query<PathQuery>) -> Response {
+fn parse_byte_range(range_header: &str, total: u64) -> Option<(u64, u64)> {
+    let raw = range_header.strip_prefix("bytes=")?;
+    let (start_str, end_str) = raw.split_once('-')?;
+    if total == 0 {
+        return None;
+    }
+    let start = if start_str.is_empty() {
+        let suffix: u64 = end_str.parse().ok()?;
+        total.saturating_sub(suffix)
+    } else {
+        start_str.parse().ok()?
+    };
+    let end = if end_str.is_empty() || start_str.is_empty() {
+        total - 1
+    } else {
+        end_str.parse::<u64>().ok()?.min(total - 1)
+    };
+    if start > end || start >= total {
+        return None;
+    }
+    Some((start, end))
+}
+
+pub async fn download_handler(
+    Query(query): Query<PathQuery>,
+    headers: HeaderMap,
+) -> Response {
     let Some(path) = query.path else {
         return err(StatusCode::BAD_REQUEST, "Missing path");
     };
     let file_path = PathBuf::from(&path);
-    if !file_path.is_file() {
+    let Ok(meta) = tokio::fs::metadata(&file_path).await else {
+        return err(StatusCode::NOT_FOUND, "File not found");
+    };
+    if !meta.is_file() {
         return err(StatusCode::NOT_FOUND, "File not found");
     }
-    let Ok(bytes) = tokio::fs::read(&file_path).await else {
-        return err(StatusCode::INTERNAL_SERVER_ERROR, "Failed to read file");
+    let total_len = meta.len();
+    let Ok(mut file) = tokio::fs::File::open(&file_path).await else {
+        return err(StatusCode::INTERNAL_SERVER_ERROR, "Failed to open file");
     };
     let name = file_path
         .file_name()
@@ -86,19 +128,42 @@ pub async fn download_handler(Query(query): Query<PathQuery>) -> Response {
     let mime = mime_guess::from_path(&file_path)
         .first_or_octet_stream()
         .to_string();
+    let disposition = format!("attachment; filename=\"{name}\"");
 
-    (
-        StatusCode::OK,
-        [
-            (header::CONTENT_TYPE, mime),
-            (
-                header::CONTENT_DISPOSITION,
-                format!("attachment; filename=\"{name}\""),
-            ),
-        ],
-        bytes,
-    )
-        .into_response()
+    if let Some(range_val) = headers
+        .get(header::RANGE)
+        .and_then(|v| v.to_str().ok())
+        && let Some((start, end)) = parse_byte_range(range_val, total_len)
+    {
+        if file
+            .seek(std::io::SeekFrom::Start(start))
+            .await
+            .is_err()
+        {
+            return err(StatusCode::INTERNAL_SERVER_ERROR, "Failed to seek file");
+        }
+        let len = end - start + 1;
+        let stream = ReaderStream::with_capacity(file.take(len), 64 * 1024);
+        return Response::builder()
+            .status(StatusCode::PARTIAL_CONTENT)
+            .header(header::CONTENT_TYPE, mime)
+            .header(header::CONTENT_DISPOSITION, disposition)
+            .header(header::ACCEPT_RANGES, "bytes")
+            .header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{total_len}"))
+            .header(header::CONTENT_LENGTH, len.to_string())
+            .body(Body::from_stream(stream))
+            .unwrap();
+    }
+
+    let stream = ReaderStream::with_capacity(file, 64 * 1024);
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, mime)
+        .header(header::CONTENT_DISPOSITION, disposition)
+        .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::CONTENT_LENGTH, total_len.to_string())
+        .body(Body::from_stream(stream))
+        .unwrap()
 }
 
 pub async fn preview_handler(
