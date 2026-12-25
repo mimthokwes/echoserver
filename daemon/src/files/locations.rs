@@ -75,6 +75,17 @@ fn is_excluded_mount(mp: &str, dev_name: &str, fs_type: &str) -> bool {
     if EXCLUDED_PREFIXES.iter().any(|p| mp.starts_with(p)) {
         return true;
     }
+    const EXCLUDED_SUBSTRINGS: &[&str] = &[
+        "/containerd/",
+        "/tmpmounts/",
+        "/docker/overlay",
+        "/docker/containers",
+        "/docker/volumes",
+        "/docker/image",
+    ];
+    if EXCLUDED_SUBSTRINGS.iter().any(|s| mp.contains(s)) {
+        return true;
+    }
     matches!(
         fs_type.to_ascii_lowercase().as_str(),
         "overlay" | "tmpfs" | "devtmpfs" | "squashfs" | "proc" | "sysfs" | "nsfs"
@@ -123,6 +134,7 @@ pub async fn locations_handler(State(state): State<AppState>) -> impl IntoRespon
     let labels = device_label_map();
     let media_dir = data.join("Media");
     let mut seen_mounts = HashSet::new();
+    let mut seen_devices = HashSet::new();
     let mut externals = Vec::new();
     let mut used_bytes = 0u64;
     let mut total_bytes = 1u64;
@@ -151,6 +163,11 @@ pub async fn locations_handler(State(state): State<AppState>) -> impl IntoRespon
             || mount_point.starts_with(&media_dir);
 
         if is_external_mount && seen_mounts.insert(mp.clone()) {
+            let canon_dev = std::fs::canonicalize(&dev_name)
+                .unwrap_or_else(|_| PathBuf::from(&dev_name));
+            if !seen_devices.insert(canon_dev) {
+                continue;
+            }
             let name = resolve_disk_label(&dev_name, &mount_point, &labels);
             let gb = d_total as f64 / (1024.0 * 1024.0 * 1024.0);
             externals.push(FileLocation {
