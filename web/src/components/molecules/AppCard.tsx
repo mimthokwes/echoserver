@@ -10,7 +10,9 @@ interface AppCardProps {
   onSelect: () => void
   onActionComplete: () => void
   onManage: (app: AppSummary) => void
+  onCheckUpdate: (app: AppSummary) => void
   onError: (msg: string) => void
+  onNotice?: (msg: string) => void
 }
 
 export function AppCard({
@@ -20,7 +22,9 @@ export function AppCard({
   onSelect,
   onActionComplete,
   onManage,
+  onCheckUpdate,
   onError,
+  onNotice,
 }: AppCardProps) {
   const [pendingAction, setPendingAction] = useState<string | null>(null)
 
@@ -67,7 +71,9 @@ export function AppCard({
         onActionComplete={onActionComplete}
         onPendingActionChange={setPendingAction}
         onManage={onManage}
+        onCheckUpdate={onCheckUpdate}
         onError={onError}
+        onNotice={onNotice}
       />
 
       {app.url_port ? (
@@ -101,7 +107,7 @@ export function AppCard({
       {app.total_count > 0 && (
         <span
           className={`mt-2.5 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors duration-300 ${
-            pendingAction === 'restart'
+            pendingAction === 'restart' || pendingAction === 'update'
               ? 'bg-amber-500/20 text-amber-300 animate-pulse'
               : app.running_count === 0
                 ? 'bg-slate-500/20 text-slate-400'
@@ -112,7 +118,9 @@ export function AppCard({
         >
           {pendingAction === 'restart'
             ? 'Restarting...'
-            : `${app.running_count}/${app.total_count}`}
+            : pendingAction === 'update'
+              ? 'Updating...'
+              : `${app.running_count}/${app.total_count}`}
         </span>
       )}
 

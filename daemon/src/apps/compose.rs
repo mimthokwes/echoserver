@@ -1,19 +1,32 @@
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
 
 use tokio::process::Command;
 
 use super::models::{EnvVar, PortMapping, VolumeMapping};
+
+#[derive(Debug, Clone)]
+pub(super) struct ComposeTarget {
+    pub project: Option<String>,
+    pub working_dir: PathBuf,
+    pub config_files: Vec<PathBuf>,
+}
+
+const COMPOSE_FILENAMES: [&str; 4] = [
+    "docker-compose.yml",
+    "docker-compose.yaml",
+    "compose.yml",
+    "compose.yaml",
+];
 
 pub(super) fn find_compose_dir(stacks_dir: &Path, app_id: &str) -> Option<PathBuf> {
     if app_id.contains("..") || app_id.contains('/') || app_id.contains('\\') {
         return None;
     }
     let dir = stacks_dir.join(app_id);
-    if dir.is_dir()
-        && (dir.join("docker-compose.yml").exists()
-            || dir.join("docker-compose.yaml").exists()
-            || dir.join("compose.yml").exists())
-    {
+    if dir.is_dir() && COMPOSE_FILENAMES.iter().any(|name| dir.join(name).exists()) {
         Some(dir)
     } else {
         None
@@ -22,29 +35,114 @@ pub(super) fn find_compose_dir(stacks_dir: &Path, app_id: &str) -> Option<PathBu
 
 pub(super) fn find_compose_file(stacks_dir: &Path, app_id: &str) -> Option<PathBuf> {
     let dir = find_compose_dir(stacks_dir, app_id)?;
-    for name in ["docker-compose.yml", "docker-compose.yaml", "compose.yml"] {
-        let p = dir.join(name);
-        if p.exists() {
-            return Some(p);
-        }
-    }
-    None
+    COMPOSE_FILENAMES
+        .iter()
+        .map(|name| dir.join(name))
+        .find(|p| p.exists())
 }
 
-pub(super) async fn run_compose(dir: &Path, args: &[&str]) -> Result<String, String> {
-    let out = Command::new("docker")
-        .arg("compose")
-        .args(args)
-        .current_dir(dir)
+pub(super) fn resolve_compose_target_from_labels(
+    labels: &HashMap<String, String>,
+) -> Option<ComposeTarget> {
+    let project = labels.get("com.docker.compose.project")?.trim();
+    if project.is_empty() {
+        return None;
+    }
+
+    let working_dir = labels
+        .get("com.docker.compose.project.working_dir")
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+
+    let config_files: Vec<PathBuf> = labels
+        .get("com.docker.compose.project.config_files")
+        .map(|raw| {
+            raw.split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|s| {
+                    let p = PathBuf::from(s);
+                    if p.is_absolute() {
+                        p
+                    } else if let Some(ref wd) = working_dir {
+                        wd.join(p)
+                    } else {
+                        p
+                    }
+                })
+                .filter(|p| p.is_file())
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let dir = match working_dir {
+        Some(wd) if wd.is_dir() => wd,
+        _ => config_files.first()?.parent()?.to_path_buf(),
+    };
+
+    let has_compose_file = !config_files.is_empty()
+        || COMPOSE_FILENAMES.iter().any(|name| dir.join(name).is_file());
+
+    if !has_compose_file {
+        return None;
+    }
+
+    Some(ComposeTarget {
+        project: Some(project.to_string()),
+        working_dir: dir,
+        config_files,
+    })
+}
+
+async fn run_compose_cmd(mut cmd: Command) -> Result<String, String> {
+    let out = cmd
         .output()
         .await
         .map_err(|e| format!("failed to run docker compose: {e}"))?;
 
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+
     if out.status.success() {
-        Ok(String::from_utf8_lossy(&out.stdout).to_string())
+        let combined = match (stdout.trim(), stderr.trim()) {
+            ("", "") => String::new(),
+            (a, "") => a.to_string(),
+            ("", b) => b.to_string(),
+            (a, b) => format!("{a}\n{b}"),
+        };
+        Ok(combined)
     } else {
-        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+        let err = stderr.trim();
+        if err.is_empty() {
+            Err(stdout.trim().to_string())
+        } else {
+            Err(err.to_string())
+        }
     }
+}
+
+pub(super) async fn run_compose(dir: &Path, args: &[&str]) -> Result<String, String> {
+    let mut cmd = Command::new("docker");
+    cmd.arg("compose").args(args).current_dir(dir);
+    run_compose_cmd(cmd).await
+}
+
+pub(super) async fn run_compose_target(
+    target: &ComposeTarget,
+    args: &[&str],
+) -> Result<String, String> {
+    let mut cmd = Command::new("docker");
+    cmd.arg("compose");
+    if let Some(ref project) = target.project {
+        cmd.arg("-p").arg(project);
+    }
+    cmd.arg("--project-directory").arg(&target.working_dir);
+    for file in &target.config_files {
+        cmd.arg("-f").arg(file);
+    }
+    cmd.args(args).current_dir(&target.working_dir);
+    run_compose_cmd(cmd).await
 }
 
 pub(super) fn parse_port_str(s: &str) -> PortMapping {
@@ -138,5 +236,63 @@ pub(super) fn apply_service_config(
             serde_yaml::Value::String("environment".to_string()),
             serde_yaml::Value::Mapping(env_map),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn make_temp_dir(label: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("echoserver_{label}_{nanos}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn resolves_external_compose_labels_with_multiple_files() {
+        let dir = make_temp_dir("compose_ext");
+        let base = dir.join("docker-compose.yml");
+        let override_f = dir.join("compose.override.yml");
+        std::fs::write(&base, "services: {}").unwrap();
+        std::fs::write(&override_f, "services: {}").unwrap();
+
+        let mut labels = HashMap::new();
+        labels.insert("com.docker.compose.project".into(), "ladger".into());
+        labels.insert(
+            "com.docker.compose.project.working_dir".into(),
+            dir.to_string_lossy().into_owned(),
+        );
+        labels.insert(
+            "com.docker.compose.project.config_files".into(),
+            format!("{},compose.override.yml", base.display()),
+        );
+
+        let target = resolve_compose_target_from_labels(&labels).expect("should resolve");
+        assert_eq!(target.project.as_deref(), Some("ladger"));
+        assert_eq!(target.working_dir, dir);
+        assert_eq!(target.config_files, vec![base, override_f]);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn returns_none_when_compose_files_missing() {
+        let dir = make_temp_dir("compose_missing");
+        let mut labels = HashMap::new();
+        labels.insert("com.docker.compose.project".into(), "ladger".into());
+        labels.insert(
+            "com.docker.compose.project.working_dir".into(),
+            dir.to_string_lossy().into_owned(),
+        );
+
+        assert!(resolve_compose_target_from_labels(&labels).is_none());
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -19,7 +19,15 @@ interface AppCardMenuProps {
   onActionComplete: () => void
   onPendingActionChange?: (action: string | null) => void
   onManage: (app: AppSummary) => void
+  onCheckUpdate: (app: AppSummary) => void
   onError: (msg: string) => void
+  onNotice?: (msg: string) => void
+}
+
+interface AppActionResponse {
+  ok?: boolean
+  updated?: boolean
+  message?: string
 }
 
 export function AppCardMenu({
@@ -29,7 +37,9 @@ export function AppCardMenu({
   onActionComplete,
   onPendingActionChange,
   onManage,
+  onCheckUpdate,
   onError,
+  onNotice,
 }: AppCardMenuProps) {
   const [open, setOpen] = useState(false)
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null)
@@ -78,13 +88,19 @@ export function AppCardMenu({
     setBusy(action)
     onPendingActionChange?.(action)
     try {
-      await apiFetch(`/api/apps/${encodeURIComponent(app.id)}/action`, {
-        method: 'POST',
-        body: JSON.stringify({ action, remove_data: removeData }),
-      })
+      const res = await apiFetch<AppActionResponse>(
+        `/api/apps/${encodeURIComponent(app.id)}/action`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ action, remove_data: removeData }),
+        },
+      )
       setOpen(false)
       setConfirmUninstall(false)
       onActionComplete()
+      if (action === 'update' && res?.message) {
+        onNotice?.(res.message)
+      }
     } catch (err) {
       onError(err instanceof ApiError ? err.message : `Failed to ${action}`)
     } finally {
@@ -190,12 +206,15 @@ export function AppCardMenu({
               <button
                 type="button"
                 role="menuitem"
-                disabled={busy !== null || !app.has_compose}
-                onClick={() => runAction('update')}
+                disabled={busy !== null}
+                onClick={() => {
+                  setOpen(false)
+                  onCheckUpdate(app)
+                }}
                 className="min-h-[42px] md:min-h-0 px-3.5 py-2.5 md:py-2 text-left text-slate-200 hover:bg-[#151e32] active:bg-[#1e293b] disabled:text-slate-500 disabled:hover:bg-transparent flex items-center gap-2.5 cursor-pointer"
               >
                 <Download className="h-4 w-4 md:h-3.5 md:w-3.5 text-slate-400 shrink-0" />
-                <span>{busy === 'update' ? 'Checking...' : 'Check update'}</span>
+                <span>Check update</span>
               </button>
 
               {!confirmUninstall ? (

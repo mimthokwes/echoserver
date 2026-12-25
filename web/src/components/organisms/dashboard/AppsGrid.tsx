@@ -12,7 +12,9 @@ interface AppsGridProps {
   onOpenAddApp: () => void
   onActionComplete: () => void
   onManageApp: (app: AppSummary) => void
+  onCheckUpdateApp: (app: AppSummary) => void
   onError: (msg: string) => void
+  onNotice?: (msg: string) => void
 }
 
 export function AppsGrid({
@@ -23,7 +25,9 @@ export function AppsGrid({
   onOpenAddApp,
   onActionComplete,
   onManageApp,
+  onCheckUpdateApp,
   onError,
+  onNotice,
 }: AppsGridProps) {
   const [activeAppId, setActiveAppId] = useState<string | null>(null)
 
@@ -75,7 +79,9 @@ export function AppsGrid({
               }
               onActionComplete={onActionComplete}
               onManage={onManageApp}
+              onCheckUpdate={onCheckUpdateApp}
               onError={onError}
+              onNotice={onNotice}
             />
           ))}
         </div>

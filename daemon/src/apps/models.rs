@@ -40,6 +40,27 @@ pub struct AppActionRequest {
     pub action: String,
     #[serde(default)]
     pub remove_data: bool,
+    #[serde(default)]
+    pub services: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ServiceUpdateStatus {
+    pub service: String,
+    pub container_name: String,
+    pub image: String,
+    pub current_digest: Option<String>,
+    pub latest_digest: Option<String>,
+    pub has_update: bool,
+    pub status: String,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct AppUpdateCheckResponse {
+    pub app_id: String,
+    pub has_compose: bool,
+    pub services: Vec<ServiceUpdateStatus>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

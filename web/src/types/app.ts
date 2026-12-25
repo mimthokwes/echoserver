@@ -63,3 +63,26 @@ export interface ComposeResponse {
   editable: boolean
   services: ComposeServiceConfig[]
 }
+
+export type ServiceUpdateState =
+  | 'update_available'
+  | 'up_to_date'
+  | 'local_only'
+  | 'error'
+
+export interface ServiceUpdateStatus {
+  service: string
+  container_name: string
+  image: string
+  current_digest: string | null
+  latest_digest: string | null
+  has_update: boolean
+  status: ServiceUpdateState
+  error: string | null
+}
+
+export interface AppUpdateCheckResponse {
+  app_id: string
+  has_compose: boolean
+  services: ServiceUpdateStatus[]
+}

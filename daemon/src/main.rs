@@ -189,6 +189,10 @@ async fn main() {
         )
         .route("/apps/{id}/action", post(apps::app_action_handler))
         .route(
+            "/apps/{id}/check-update",
+            post(apps::check_app_updates_handler),
+        )
+        .route(
             "/apps/{id}/compose",
             get(apps::get_compose_handler).put(apps::update_compose_handler),
         )

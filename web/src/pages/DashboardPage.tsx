@@ -30,6 +30,11 @@ import type { AppSummary } from '../types/app'
 const AddAppModal = lazy(() =>
   import('../components/AddAppModal').then((m) => ({ default: m.AddAppModal })),
 )
+const AppUpdateModal = lazy(() =>
+  import('../components/AppUpdateModal').then((m) => ({
+    default: m.AppUpdateModal,
+  })),
+)
 const DockerLiveStatsModal = lazy(() =>
   import('../components/DockerLiveStatsModal').then((m) => ({
     default: m.DockerLiveStatsModal,
@@ -95,13 +100,21 @@ export function DashboardPage({
   const [wallpaperRev, setWallpaperRev] = useState(() => Date.now())
   const [search, setSearch] = useState('')
   const [managedApp, setManagedApp] = useState<AppSummary | null>(null)
+  const [updateCheckApp, setUpdateCheckApp] = useState<AppSummary | null>(null)
   const [addAppOpen, setAddAppOpen] = useState(false)
   const [statsOpen, setStatsOpen] = useState(false)
   const [filesOpen, setFilesOpen] = useState(false)
   const [wallpaperModalOpen, setWallpaperModalOpen] = useState(false)
   const [bgMenu, setBgMenu] = useState<{ x: number; y: number } | null>(null)
   const [toastError, setToastError] = useState<string | null>(null)
+  const [toastNotice, setToastNotice] = useState<string | null>(null)
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null)
+
+  useEffect(() => {
+    if (!toastNotice) return
+    const timer = window.setTimeout(() => setToastNotice(null), 4000)
+    return () => window.clearTimeout(timer)
+  }, [toastNotice])
   const [mobileTab, setMobileTab] = useState<MobileTab>('apps')
   const searchRef = useRef<HTMLInputElement>(null)
 
@@ -240,8 +253,23 @@ export function DashboardPage({
             onOpenAddApp={() => setAddAppOpen(true)}
             onActionComplete={refreshApps}
             onManageApp={setManagedApp}
+            onCheckUpdateApp={setUpdateCheckApp}
             onError={setToastError}
+            onNotice={setToastNotice}
           />
+
+          {toastNotice && !toastError && (
+            <div className="fixed bottom-5 right-5 z-50 rounded-xl border border-emerald-500/30 bg-[#111827] px-4 py-2.5 text-xs text-emerald-300 shadow-2xl flex items-center gap-3">
+              <span>{toastNotice}</span>
+              <button
+                type="button"
+                onClick={() => setToastNotice(null)}
+                className="text-slate-400 hover:text-slate-200 cursor-pointer"
+              >
+                ×
+              </button>
+            </div>
+          )}
 
           {toastError && (
             <div className="fixed bottom-5 right-5 z-50 rounded-xl border border-red-500/30 bg-[#111827] px-4 py-2.5 text-xs text-red-300 shadow-2xl flex items-center gap-3">
@@ -287,6 +315,16 @@ export function DashboardPage({
             hostIp={ip}
             onClose={() => setManagedApp(null)}
             onSaved={refreshApps}
+          />
+        )}
+        {updateCheckApp && (
+          <AppUpdateModal
+            app={updateCheckApp}
+            onClose={() => setUpdateCheckApp(null)}
+            onUpdated={(msg) => {
+              refreshApps()
+              if (msg) setToastNotice(msg)
+            }}
           />
         )}
         {addAppOpen && (

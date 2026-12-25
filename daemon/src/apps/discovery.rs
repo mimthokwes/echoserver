@@ -10,7 +10,10 @@ use bollard::container::ListContainersOptions;
 
 use crate::AppState;
 
-use super::models::{AppSummary, AppsListResponse, ContainerSummary};
+use super::{
+    compose::resolve_compose_target_from_labels,
+    models::{AppSummary, AppsListResponse, ContainerSummary},
+};
 
 const PALETTE: [&str; 6] = [
     "#2563EB", // blue
@@ -104,11 +107,17 @@ pub async fn list_apps_handler(State(state): State<AppState>) -> impl IntoRespon
                 if path.is_dir()
                     && (path.join("docker-compose.yml").exists()
                         || path.join("docker-compose.yaml").exists()
-                        || path.join("compose.yml").exists())
+                        || path.join("compose.yml").exists()
+                        || path.join("compose.yaml").exists())
                     && let Some(name) = path.file_name().and_then(|n| n.to_str())
                 {
                     let mut images = Vec::new();
-                    for fname in ["docker-compose.yml", "docker-compose.yaml", "compose.yml"] {
+                    for fname in [
+                        "docker-compose.yml",
+                        "docker-compose.yaml",
+                        "compose.yml",
+                        "compose.yaml",
+                    ] {
                         let fpath = path.join(fname);
                         if fpath.exists() {
                             for s in read_compose_images_cached(&fpath) {
@@ -191,6 +200,10 @@ pub async fn list_apps_handler(State(state): State<AppState>) -> impl IntoRespon
                 port,
             });
 
+            let has_external_compose = labels
+                .and_then(resolve_compose_target_from_labels)
+                .is_some();
+
             let entry = grouped.entry(project.clone()).or_insert_with(|| AppSummary {
                 id: project.clone(),
                 name: project.clone(),
@@ -200,9 +213,13 @@ pub async fn list_apps_handler(State(state): State<AppState>) -> impl IntoRespon
                 running_count: 0,
                 total_count: 0,
                 url_port: None,
-                has_compose: false,
+                has_compose: has_external_compose,
                 images: Vec::new(),
             });
+
+            if has_external_compose {
+                entry.has_compose = true;
+            }
 
             entry.total_count += 1;
             if is_running {
