@@ -407,6 +407,7 @@ async fn check_single_service_update(
     service: String,
     container_name: String,
     image: String,
+    running_image_id: Option<String>,
 ) -> ServiceUpdateStatus {
     if image.is_empty() || image.starts_with("sha256:") {
         return ServiceUpdateStatus {
@@ -436,23 +437,35 @@ async fn check_single_service_update(
     }
 
     let normalized = normalize_image_ref(&image);
-    let local_digests: Vec<String> = match docker.inspect_image(&normalized).await {
-        Ok(info) => info
-            .repo_digests
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|rd| rd.split_once('@').map(|(_, d)| d.to_string()))
-            .collect(),
-        Err(_) => match docker.inspect_image(&image).await {
-            Ok(info) => info
-                .repo_digests
-                .unwrap_or_default()
-                .into_iter()
-                .filter_map(|rd| rd.split_once('@').map(|(_, d)| d.to_string()))
-                .collect(),
-            Err(_) => Vec::new(),
-        },
+    let local_inspect = match docker.inspect_image(&normalized).await {
+        Ok(info) => Some(info),
+        Err(_) => docker.inspect_image(&image).await.ok(),
     };
+
+    if let Some(ref running_id) = running_image_id
+        && let Some(ref local_info) = local_inspect
+        && let Some(ref local_id) = local_info.id
+        && !running_id.is_empty()
+        && local_id != running_id
+    {
+        return ServiceUpdateStatus {
+            service,
+            container_name,
+            image,
+            current_digest: Some(running_id.clone()),
+            latest_digest: Some(local_id.clone()),
+            has_update: true,
+            status: "update_available".to_string(),
+            error: None,
+        };
+    }
+
+    let local_digests: Vec<String> = local_inspect
+        .and_then(|info| info.repo_digests)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|rd| rd.split_once('@').map(|(_, d)| d.to_string()))
+        .collect();
     let current_digest = local_digests.first().cloned();
 
     let creds = load_docker_credentials(&normalized);
@@ -719,6 +732,7 @@ pub async fn check_app_updates_handler(
     let stacks_dir = state.config.resolved_stacks_dir();
     let local_compose = find_compose_file(&stacks_dir, &app_id);
     let mut has_compose = local_compose.is_some();
+    let mut external_compose: Option<ComposeTarget> = None;
 
     let containers = docker
         .list_containers(Some(ListContainersOptions::<String> {
@@ -728,7 +742,7 @@ pub async fn check_app_updates_handler(
         .await
         .unwrap_or_default();
 
-    let mut seen_services: BTreeMap<String, (String, String)> = BTreeMap::new();
+    let mut seen_services: BTreeMap<String, (String, String, Option<String>)> = BTreeMap::new();
     for c in containers {
         let proj = c
             .labels
@@ -743,11 +757,13 @@ pub async fn check_app_updates_handler(
             .unwrap_or_default();
 
         if proj == Some(app_id.as_str()) || cname == app_id {
-            if !has_compose
-                && let Some(labels) = c.labels.as_ref()
-                && resolve_compose_target_from_labels(labels).is_some()
+            if let Some(labels) = c.labels.as_ref()
+                && let Some(target) = resolve_compose_target_from_labels(labels)
             {
                 has_compose = true;
+                if external_compose.is_none() {
+                    external_compose = Some(target);
+                }
             }
             let svc = c
                 .labels
@@ -756,25 +772,55 @@ pub async fn check_app_updates_handler(
                 .cloned()
                 .unwrap_or_else(|| cname.clone());
             let image = c.image.unwrap_or_default();
-            seen_services.entry(svc).or_insert((cname, image));
+            let image_id = c.image_id.filter(|s| !s.is_empty());
+            seen_services.entry(svc).or_insert((cname, image, image_id));
         }
     }
 
-    if let Some(path) = local_compose
-        && let Ok(raw) = std::fs::read_to_string(&path)
-        && let Ok(doc) = serde_yaml::from_str::<serde_yaml::Value>(&raw)
-        && let Some(svcs) = doc.get("services").and_then(|v| v.as_mapping())
-    {
-        for (k, v) in svcs {
-            if let Some(name) = k.as_str() {
-                let img = v
-                    .get("image")
-                    .and_then(|x| x.as_str())
-                    .unwrap_or_default()
-                    .to_string();
-                seen_services
-                    .entry(name.to_string())
-                    .or_insert_with(|| (name.to_string(), img));
+    let mut compose_files: Vec<PathBuf> = Vec::new();
+    if let Some(path) = local_compose {
+        compose_files.push(path);
+    } else if let Some(ref target) = external_compose {
+        if !target.config_files.is_empty() {
+            compose_files.extend(target.config_files.iter().cloned());
+        } else {
+            for fname in [
+                "docker-compose.yml",
+                "docker-compose.yaml",
+                "compose.yml",
+                "compose.yaml",
+            ] {
+                let p = target.working_dir.join(fname);
+                if p.is_file() {
+                    compose_files.push(p);
+                    break;
+                }
+            }
+        }
+    }
+
+    for path in compose_files {
+        if let Ok(raw) = std::fs::read_to_string(&path)
+            && let Ok(doc) = serde_yaml::from_str::<serde_yaml::Value>(&raw)
+            && let Some(svcs) = doc.get("services").and_then(|v| v.as_mapping())
+        {
+            for (k, v) in svcs {
+                if let Some(name) = k.as_str() {
+                    let img = v
+                        .get("image")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or_default()
+                        .to_string();
+                    if let Some(existing) = seen_services.get_mut(name) {
+                        if (existing.1.is_empty() || existing.1.starts_with("sha256:"))
+                            && !img.is_empty()
+                        {
+                            existing.1 = img;
+                        }
+                    } else {
+                        seen_services.insert(name.to_string(), (name.to_string(), img, None));
+                    }
+                }
             }
         }
     }
@@ -787,11 +833,11 @@ pub async fn check_app_updates_handler(
             .into_response();
     }
 
-    let checks = seen_services
-        .into_iter()
-        .map(|(service, (container_name, image))| {
-            check_single_service_update(docker, service, container_name, image)
-        });
+    let checks = seen_services.into_iter().map(
+        |(service, (container_name, image, running_image_id))| {
+            check_single_service_update(docker, service, container_name, image, running_image_id)
+        },
+    );
     let services = join_all(checks).await;
 
     (
