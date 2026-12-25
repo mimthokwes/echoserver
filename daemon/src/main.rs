@@ -192,6 +192,11 @@ async fn main() {
             "/apps/{id}/check-update",
             post(apps::check_app_updates_handler),
         )
+        .route("/apps/{id}/update", post(apps::start_app_update_handler))
+        .route(
+            "/apps/{id}/update-status",
+            get(apps::app_update_status_handler),
+        )
         .route(
             "/apps/{id}/compose",
             get(apps::get_compose_handler).put(apps::update_compose_handler),

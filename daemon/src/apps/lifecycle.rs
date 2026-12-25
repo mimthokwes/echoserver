@@ -1,4 +1,8 @@
-use std::{collections::BTreeMap, path::PathBuf};
+use std::{
+    collections::{BTreeMap, HashMap},
+    path::PathBuf,
+    sync::{Mutex, OnceLock},
+};
 
 use axum::{
     Json,
@@ -524,6 +528,179 @@ async fn check_single_service_update(
             status: "error".to_string(),
             error: Some(e.to_string()),
         },
+    }
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct AppUpdateJob {
+    pub status: String,
+    pub stage: Option<String>,
+    pub updated: bool,
+    pub message: Option<String>,
+    pub error: Option<String>,
+}
+
+static APP_UPDATE_JOBS: OnceLock<Mutex<HashMap<String, AppUpdateJob>>> = OnceLock::new();
+
+fn set_update_job(app_id: &str, job: AppUpdateJob) {
+    let map = APP_UPDATE_JOBS.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(mut guard) = map.lock() {
+        guard.insert(app_id.to_string(), job);
+    }
+}
+
+fn get_update_job(app_id: &str) -> Option<AppUpdateJob> {
+    let map = APP_UPDATE_JOBS.get_or_init(|| Mutex::new(HashMap::new()));
+    map.lock().ok().and_then(|g| g.get(app_id).cloned())
+}
+
+#[derive(serde::Deserialize)]
+pub struct StartAppUpdateRequest {
+    #[serde(default)]
+    pub services: Vec<String>,
+}
+
+pub async fn start_app_update_handler(
+    State(state): State<AppState>,
+    Path(app_id): Path<String>,
+    Json(body): Json<StartAppUpdateRequest>,
+) -> Response {
+    if let Some(existing) = get_update_job(&app_id)
+        && existing.status == "running"
+    {
+        return (StatusCode::ACCEPTED, Json(existing)).into_response();
+    }
+
+    for svc in &body.services {
+        if !is_valid_service_name(svc) {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": format!("Invalid service name: {svc}") })),
+            )
+                .into_response();
+        }
+    }
+
+    let initial = AppUpdateJob {
+        status: "running".to_string(),
+        stage: Some("Pulling selected images...".to_string()),
+        updated: false,
+        message: None,
+        error: None,
+    };
+    set_update_job(&app_id, initial.clone());
+
+    let services = body.services;
+    tokio::spawn(async move {
+        let stacks_dir = state.config.resolved_stacks_dir();
+        let compose_dir = find_compose_dir(&stacks_dir, &app_id);
+
+        let res = if let Some(dir) = compose_dir {
+            let target = ComposeTarget {
+                project: None,
+                working_dir: dir,
+                config_files: Vec::new(),
+            };
+            update_compose_stack(state.docker.as_ref(), &app_id, &target, &services).await
+        } else if let Some(ref docker) = state.docker {
+            let containers = docker
+                .list_containers(Some(ListContainersOptions::<String> {
+                    all: true,
+                    ..Default::default()
+                }))
+                .await
+                .unwrap_or_default();
+
+            let mut external_compose: Option<ComposeTarget> = None;
+            let matching: Vec<String> = containers
+                .into_iter()
+                .filter(|c| {
+                    let proj = c
+                        .labels
+                        .as_ref()
+                        .and_then(|l| l.get("com.docker.compose.project"))
+                        .map(String::as_str);
+                    let name = c
+                        .names
+                        .as_ref()
+                        .and_then(|n| n.first())
+                        .map(|s| s.trim_start_matches('/'));
+                    proj == Some(app_id.as_str()) || name == Some(app_id.as_str())
+                })
+                .filter_map(|c| {
+                    if external_compose.is_none()
+                        && let Some(labels) = c.labels.as_ref()
+                    {
+                        external_compose = resolve_compose_target_from_labels(labels);
+                    }
+                    c.id
+                })
+                .collect();
+
+            if matching.is_empty() {
+                Err("App or container not found".to_string())
+            } else if let Some(target) = external_compose {
+                update_compose_stack(Some(docker), &app_id, &target, &services).await
+            } else {
+                update_standalone_containers(docker, &app_id, &matching, &services).await
+            }
+        } else {
+            Err("Docker daemon unavailable".to_string())
+        };
+
+        match res {
+            Ok(payload) => {
+                let updated = payload
+                    .get("updated")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
+                let message = payload
+                    .get("message")
+                    .and_then(|v| v.as_str())
+                    .map(String::from);
+                set_update_job(
+                    &app_id,
+                    AppUpdateJob {
+                        status: "done".to_string(),
+                        stage: None,
+                        updated,
+                        message,
+                        error: None,
+                    },
+                );
+            }
+            Err(e) => {
+                set_update_job(
+                    &app_id,
+                    AppUpdateJob {
+                        status: "error".to_string(),
+                        stage: None,
+                        updated: false,
+                        message: None,
+                        error: Some(e),
+                    },
+                );
+            }
+        }
+    });
+
+    (StatusCode::ACCEPTED, Json(initial)).into_response()
+}
+
+pub async fn app_update_status_handler(Path(app_id): Path<String>) -> Response {
+    match get_update_job(&app_id) {
+        Some(job) => (StatusCode::OK, Json(job)).into_response(),
+        None => (
+            StatusCode::OK,
+            Json(AppUpdateJob {
+                status: "idle".to_string(),
+                stage: None,
+                updated: false,
+                message: None,
+                error: None,
+            }),
+        )
+            .into_response(),
     }
 }
 

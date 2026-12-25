@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertCircle,
   Check,
@@ -34,9 +34,19 @@ export function AppUpdateModal({
 }: AppUpdateModalProps) {
   const [checking, setChecking] = useState(false)
   const [updating, setUpdating] = useState(false)
+  const [updateStage, setUpdateStage] = useState<string | null>(null)
   const [data, setData] = useState<AppUpdateCheckResponse | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [error, setError] = useState<string | null>(null)
+  const pollRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (pollRef.current !== null) {
+        window.clearInterval(pollRef.current)
+      }
+    }
+  }, [])
 
   const runCheck = useCallback(async (targetApp: AppSummary) => {
     setChecking(true)
@@ -104,23 +114,62 @@ export function AppUpdateModal({
     if (!app || selected.size === 0) return
     setUpdating(true)
     setError(null)
+    setUpdateStage('Starting update...')
     try {
-      const res = await apiFetch<{ ok?: boolean; message?: string }>(
-        `/api/apps/${encodeURIComponent(app.id)}/action`,
+      await apiFetch<{ status: string; stage?: string | null }>(
+        `/api/apps/${encodeURIComponent(app.id)}/update`,
         {
           method: 'POST',
           body: JSON.stringify({
-            action: 'update',
             services: Array.from(selected),
           }),
         },
       )
-      onUpdated(res?.message)
-      onClose()
+      setUpdateStage('Pulling selected images & recreating containers...')
+
+      const startedAt = Date.now()
+      const poll = window.setInterval(async () => {
+        if (Date.now() - startedAt > 600_000) {
+          window.clearInterval(poll)
+          pollRef.current = null
+          setUpdating(false)
+          setUpdateStage(null)
+          setError('Update timed out after 10 minutes.')
+          return
+        }
+        try {
+          const st = await apiFetch<{
+            status: string
+            stage?: string | null
+            message?: string | null
+            error?: string | null
+          }>(`/api/apps/${encodeURIComponent(app.id)}/update-status`)
+          if (st.stage) {
+            setUpdateStage(st.stage)
+          }
+          if (st.status === 'done') {
+            window.clearInterval(poll)
+            pollRef.current = null
+            setUpdating(false)
+            setUpdateStage(null)
+            onUpdated(st.message ?? undefined)
+            onClose()
+          } else if (st.status === 'error') {
+            window.clearInterval(poll)
+            pollRef.current = null
+            setUpdating(false)
+            setUpdateStage(null)
+            setError(st.error ?? 'Failed to update')
+          }
+        } catch {
+          // ignore transient poll errors
+        }
+      }, 2000)
+      pollRef.current = poll
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to update')
-    } finally {
       setUpdating(false)
+      setUpdateStage(null)
+      setError(err instanceof ApiError ? err.message : 'Failed to update')
     }
   }
 
@@ -278,7 +327,9 @@ export function AppUpdateModal({
         {updating && (
           <div className="rounded-xl border border-blue-500/20 bg-blue-500/10 px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-blue-200">
             <RefreshCw className="h-3.5 w-3.5 animate-spin shrink-0" />
-            <span>Pulling selected images &amp; recreating containers...</span>
+            <span>
+              {updateStage ?? 'Pulling selected images & recreating containers...'}
+            </span>
           </div>
         )}
 
