@@ -10,7 +10,11 @@ import type {
 export function useFileBrowser(open: boolean) {
   const queryClient = useQueryClient()
   const [requestedPath, setRequestedPath] = useState('')
-  const [selected, setSelected] = useState<FileEntry | null>(null)
+  const [selectedPaths, setSelectedPaths] = useState<Set<string>>(
+    () => new Set(),
+  )
+  const [anchorIndex, setAnchorIndex] = useState<number | null>(null)
+  const [focusIndex, setFocusIndex] = useState<number | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const locationsQuery = useQuery({
@@ -43,17 +47,23 @@ export function useFileBrowser(open: boolean) {
         ? 'Failed to load directory'
         : null)
 
+  const clearSelection = useCallback(() => {
+    setSelectedPaths(new Set())
+    setAnchorIndex(null)
+    setFocusIndex(null)
+  }, [])
+
   useEffect(() => {
     if (!open) {
-      setSelected(null)
+      clearSelection()
       setActionError(null)
     }
-  }, [open])
+  }, [open, clearSelection])
 
   const loadDir = useCallback(
     async (path?: string) => {
       setActionError(null)
-      setSelected(null)
+      clearSelection()
       const nextPath = path ?? ''
       if (nextPath === requestedPath) {
         await queryClient.invalidateQueries({ queryKey: ['files', nextPath] })
@@ -61,7 +71,7 @@ export function useFileBrowser(open: boolean) {
         setRequestedPath(nextPath)
       }
     },
-    [queryClient, requestedPath],
+    [queryClient, requestedPath, clearSelection],
   )
 
   const invalidateCurrentDir = useCallback(async () => {
@@ -177,20 +187,110 @@ export function useFileBrowser(open: boolean) {
     [invalidateCurrentDir],
   )
 
-  const deleteEntry = useCallback(
-    async (entry: FileEntry) => {
+  const selectEntry = useCallback(
+    (index: number, opts?: { shift?: boolean; ctrl?: boolean }) => {
+      const target = entries[index]
+      if (!target) return
+
+      if (opts?.shift) {
+        const anchor = anchorIndex ?? 0
+        const start = Math.min(anchor, index)
+        const end = Math.max(anchor, index)
+        const next = new Set<string>()
+        for (let i = start; i <= end; i++) {
+          if (entries[i]) next.add(entries[i].path)
+        }
+        setSelectedPaths(next)
+        if (anchorIndex === null) setAnchorIndex(anchor)
+        setFocusIndex(index)
+        return
+      }
+
+      if (opts?.ctrl) {
+        setSelectedPaths((prev) => {
+          const next = new Set(prev)
+          if (next.has(target.path)) next.delete(target.path)
+          else next.add(target.path)
+          return next
+        })
+        setAnchorIndex(index)
+        setFocusIndex(index)
+        return
+      }
+
+      setSelectedPaths(new Set([target.path]))
+      setAnchorIndex(index)
+      setFocusIndex(index)
+    },
+    [entries, anchorIndex],
+  )
+
+  const selectRangeTo = useCallback(
+    (index: number, extend: boolean) => {
+      if (entries.length === 0) return
+      const clamped = Math.max(0, Math.min(entries.length - 1, index))
+      if (extend) {
+        const anchor = anchorIndex ?? 0
+        const start = Math.min(anchor, clamped)
+        const end = Math.max(anchor, clamped)
+        const next = new Set<string>()
+        for (let i = start; i <= end; i++) {
+          if (entries[i]) next.add(entries[i].path)
+        }
+        setSelectedPaths(next)
+        if (anchorIndex === null) setAnchorIndex(anchor)
+        setFocusIndex(clamped)
+      } else {
+        setSelectedPaths(new Set([entries[clamped].path]))
+        setAnchorIndex(clamped)
+        setFocusIndex(clamped)
+      }
+    },
+    [entries, anchorIndex],
+  )
+
+  const selectAll = useCallback(() => {
+    if (entries.length === 0) return
+    setSelectedPaths(new Set(entries.map((e) => e.path)))
+    setAnchorIndex(0)
+    setFocusIndex(entries.length - 1)
+  }, [entries])
+
+  const setSingleSelection = useCallback(
+    (entry: FileEntry) => {
+      const idx = entries.findIndex((e) => e.path === entry.path)
+      setSelectedPaths(new Set([entry.path]))
+      setAnchorIndex(idx >= 0 ? idx : null)
+      setFocusIndex(idx >= 0 ? idx : null)
+    },
+    [entries],
+  )
+
+  const deleteEntries = useCallback(
+    async (paths: string[]) => {
+      if (paths.length === 0) return false
       setActionError(null)
       try {
         await apiFetch('/api/files', {
           method: 'DELETE',
-          body: JSON.stringify({ paths: [entry.path] }),
+          body: JSON.stringify({ paths }),
         })
+        clearSelection()
         await invalidateCurrentDir()
+        return true
       } catch (err) {
         setActionError(err instanceof ApiError ? err.message : 'Delete failed')
+        return false
       }
     },
-    [invalidateCurrentDir],
+    [clearSelection, invalidateCurrentDir],
+  )
+
+  const deleteEntry = useCallback(
+    async (entry: FileEntry) => {
+      await deleteEntries([entry.path])
+    },
+    [deleteEntries],
   )
 
   const ejectExternal = useCallback(
@@ -213,8 +313,13 @@ export function useFileBrowser(open: boolean) {
     locations: locationsQuery.data ?? null,
     currentPath,
     entries,
-    selected,
-    setSelected,
+    selectedPaths,
+    focusIndex,
+    selectEntry,
+    selectRangeTo,
+    selectAll,
+    clearSelection,
+    setSingleSelection,
     error,
     loadDir,
     createFolder,
@@ -223,6 +328,7 @@ export function useFileBrowser(open: boolean) {
     copyEntry,
     renameEntry,
     deleteEntry,
+    deleteEntries,
     ejectExternal,
   }
 }

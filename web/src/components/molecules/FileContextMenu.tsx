@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
+  CheckSquare,
   FilePlus,
   FolderPlus,
   FolderUp,
@@ -11,6 +12,7 @@ import { isEditableTextFile } from '../FileIcons'
 
 interface FileItemContextMenuProps {
   entry: FileEntry
+  selectedCount?: number
   x: number
   y: number
   onClose: () => void
@@ -19,10 +21,12 @@ interface FileItemContextMenuProps {
   onRename: (entry: FileEntry) => void
   onCopy: (entry: FileEntry) => void
   onDelete: (entry: FileEntry) => void
+  onDeleteSelected?: () => void
 }
 
 export function FileItemContextMenu({
   entry,
+  selectedCount = 1,
   x,
   y,
   onClose,
@@ -31,12 +35,48 @@ export function FileItemContextMenu({
   onRename,
   onCopy,
   onDelete,
+  onDeleteSelected,
 }: FileItemContextMenuProps) {
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   useEffect(() => {
     setConfirmDelete(false)
-  }, [entry.path])
+  }, [entry.path, selectedCount])
+
+  if (selectedCount > 1 && onDeleteSelected) {
+    return (
+      <div
+        style={{ left: x, top: y }}
+        onClick={(e) => e.stopPropagation()}
+        className="fixed z-[55] w-48 rounded-xl border border-[#24324a] bg-[#111827] py-1.5 shadow-2xl text-xs"
+      >
+        <div className="px-3.5 py-1.5 text-[11px] text-slate-400 font-medium">
+          {selectedCount} items selected
+        </div>
+        <div className="my-1 border-t border-[#1e293b]" />
+        <button
+          type="button"
+          onClick={() => {
+            if (!confirmDelete) {
+              setConfirmDelete(true)
+              return
+            }
+            onClose()
+            onDeleteSelected()
+          }}
+          className={`w-full px-3.5 py-2 text-left cursor-pointer transition-colors ${
+            confirmDelete
+              ? 'bg-red-500/15 text-red-400 font-semibold hover:bg-red-500/25'
+              : 'text-red-400 hover:bg-red-500/10'
+          }`}
+        >
+          {confirmDelete
+            ? `Confirm delete ${selectedCount}?`
+            : `Delete ${selectedCount} items`}
+        </button>
+      </div>
+    )
+  }
 
   const canOpen =
     entry.is_dir || isEditableTextFile(entry.ext, entry.name)
@@ -135,6 +175,7 @@ interface EmptyAreaContextMenuProps {
   onNewFolder: () => void
   onUploadFiles: () => void
   onUploadFolder: () => void
+  onSelectAll?: () => void
   onRefresh: () => void
 }
 
@@ -146,6 +187,7 @@ export function EmptyAreaContextMenu({
   onNewFolder,
   onUploadFiles,
   onUploadFolder,
+  onSelectAll,
   onRefresh,
 }: EmptyAreaContextMenuProps) {
   return (
@@ -203,6 +245,20 @@ export function EmptyAreaContextMenu({
       </button>
 
       <div className="my-1 border-t border-[#1e293b]" />
+
+      {onSelectAll && (
+        <button
+          type="button"
+          onClick={() => {
+            onClose()
+            onSelectAll()
+          }}
+          className="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-[#151e32] flex items-center gap-2.5 cursor-pointer"
+        >
+          <CheckSquare className="h-3.5 w-3.5 text-blue-400" />
+          Select all
+        </button>
+      )}
 
       <button
         type="button"

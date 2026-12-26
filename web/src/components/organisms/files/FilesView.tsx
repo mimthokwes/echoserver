@@ -1,4 +1,4 @@
-import { useRef, type MouseEvent } from 'react'
+import { useEffect, useRef, type MouseEvent, type RefObject } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { FileEntry } from '../../../types/files'
 import { FileItemCard } from '../../molecules/FileItemCard'
@@ -6,9 +6,14 @@ import { FileItemRow } from '../../molecules/FileItemRow'
 
 interface FilesViewProps {
   entries: FileEntry[]
-  selectedPath: string | null
+  selectedPaths: Set<string>
+  focusIndex: number | null
+  selectionMode: boolean
   viewMode: 'grid' | 'list'
-  onSelect: (entry: FileEntry) => void
+  gridRef?: RefObject<HTMLDivElement | null>
+  onSelect: (index: number, e: MouseEvent) => void
+  onClearSelection: () => void
+  onLongPressSelect: (index: number) => void
   onOpen: (entry: FileEntry) => void
   onEntryContextMenu: (entry: FileEntry, e: MouseEvent) => void
   onEmptyContextMenu: (e: MouseEvent) => void
@@ -18,9 +23,14 @@ const VIRTUAL_THRESHOLD = 50
 
 export function FilesView({
   entries,
-  selectedPath,
+  selectedPaths,
+  focusIndex,
+  selectionMode,
   viewMode,
+  gridRef,
   onSelect,
+  onClearSelection,
+  onLongPressSelect,
   onOpen,
   onEntryContextMenu,
   onEmptyContextMenu,
@@ -35,9 +45,24 @@ export function FilesView({
     overscan: 10,
   })
 
+  useEffect(() => {
+    if (focusIndex === null || focusIndex < 0 || focusIndex >= entries.length) {
+      return
+    }
+    if (useVirtualList) {
+      rowVirtualizer.scrollToIndex(focusIndex, { align: 'auto' })
+      return
+    }
+    const container = scrollRef.current
+    if (!container) return
+    const items = container.querySelectorAll<HTMLElement>('[data-file-item="true"]')
+    items[focusIndex]?.scrollIntoView({ block: 'nearest' })
+  }, [focusIndex, entries.length, useVirtualList, rowVirtualizer])
+
   return (
     <div
       ref={scrollRef}
+      onClick={onClearSelection}
       onContextMenu={(e) => {
         e.preventDefault()
         onEmptyContextMenu(e)
@@ -45,13 +70,19 @@ export function FilesView({
       className="flex-1 overflow-y-auto px-4 md:px-7 pt-1 pb-6"
     >
       {viewMode === 'grid' ? (
-        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
-          {entries.map((entry) => (
+        <div
+          ref={gridRef}
+          className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3"
+        >
+          {entries.map((entry, idx) => (
             <FileItemCard
               key={entry.path}
               entry={entry}
-              selected={selectedPath === entry.path}
-              onSelect={() => onSelect(entry)}
+              selected={selectedPaths.has(entry.path)}
+              focused={focusIndex === idx}
+              selectionMode={selectionMode}
+              onSelect={(e) => onSelect(idx, e)}
+              onLongPress={() => onLongPressSelect(idx)}
               onOpen={() => onOpen(entry)}
               onContextMenu={(e) => {
                 e.preventDefault()
@@ -85,8 +116,11 @@ export function FilesView({
               >
                 <FileItemRow
                   entry={entry}
-                  selected={selectedPath === entry.path}
-                  onSelect={() => onSelect(entry)}
+                  selected={selectedPaths.has(entry.path)}
+                  focused={focusIndex === vRow.index}
+                  selectionMode={selectionMode}
+                  onSelect={(e) => onSelect(vRow.index, e)}
+                  onLongPress={() => onLongPressSelect(vRow.index)}
                   onOpen={() => onOpen(entry)}
                   onContextMenu={(e) => {
                     e.preventDefault()
@@ -100,12 +134,15 @@ export function FilesView({
         </div>
       ) : (
         <div className="flex flex-col gap-1">
-          {entries.map((entry) => (
+          {entries.map((entry, idx) => (
             <FileItemRow
               key={entry.path}
               entry={entry}
-              selected={selectedPath === entry.path}
-              onSelect={() => onSelect(entry)}
+              selected={selectedPaths.has(entry.path)}
+              focused={focusIndex === idx}
+              selectionMode={selectionMode}
+              onSelect={(e) => onSelect(idx, e)}
+              onLongPress={() => onLongPressSelect(idx)}
               onOpen={() => onOpen(entry)}
               onContextMenu={(e) => {
                 e.preventDefault()

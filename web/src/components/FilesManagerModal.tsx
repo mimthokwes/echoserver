@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { CheckSquare, Trash2, X } from 'lucide-react'
 import { useFileBrowser } from '../hooks/useFileBrowser'
 import type { FileEntry } from '../types/files'
 import { CodeEditorModal } from './CodeEditorModal'
@@ -23,8 +24,13 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
     locations,
     currentPath,
     entries,
-    selected,
-    setSelected,
+    selectedPaths,
+    focusIndex,
+    selectEntry,
+    selectRangeTo,
+    selectAll,
+    clearSelection,
+    setSingleSelection,
     error,
     loadDir,
     createFolder,
@@ -33,10 +39,14 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
     copyEntry,
     renameEntry,
     deleteEntry,
+    deleteEntries,
     ejectExternal,
   } = useFileBrowser(open)
 
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
+  const [selectionMode, setSelectionMode] = useState(false)
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false)
+  const [deletingBulk, setDeletingBulk] = useState(false)
   const [newFolderMode, setNewFolderMode] = useState(false)
   const [newFolderName, setNewFolderName] = useState('')
   const [newFileMode, setNewFileMode] = useState(false)
@@ -57,29 +67,108 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
   const uploadRef = useRef<HTMLInputElement>(null)
   const folderUploadRef = useRef<HTMLInputElement>(null)
+  const gridRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    setConfirmBulkDelete(false)
+    if (selectedPaths.size === 0 && !open) {
+      setSelectionMode(false)
+    }
+  }, [selectedPaths, open])
 
   useEffect(() => {
     if (!open || previewImage || editingFile) return
-    const onEsc = (e: KeyboardEvent) => {
+    const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (contextMenu || emptyMenu) {
           setContextMenu(null)
           setEmptyMenu(null)
         } else if (mobileDrawerOpen) {
           setMobileDrawerOpen(false)
+        } else if (confirmBulkDelete) {
+          setConfirmBulkDelete(false)
+        } else if (selectedPaths.size > 0 || selectionMode) {
+          clearSelection()
+          setSelectionMode(false)
         } else {
           onClose()
         }
+        return
+      }
+
+      const activeTag = (document.activeElement as HTMLElement | null)?.tagName
+      if (
+        activeTag === 'INPUT' ||
+        activeTag === 'TEXTAREA' ||
+        newFolderMode ||
+        newFileMode ||
+        renameTarget
+      ) {
+        return
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+        e.preventDefault()
+        selectAll()
+        return
+      }
+
+      if (
+        (e.key === 'Delete' || e.key === 'Backspace') &&
+        selectedPaths.size > 0
+      ) {
+        e.preventDefault()
+        if (!confirmBulkDelete) {
+          setConfirmBulkDelete(true)
+        } else if (!deletingBulk) {
+          setDeletingBulk(true)
+          void deleteEntries(Array.from(selectedPaths)).finally(() => {
+            setDeletingBulk(false)
+            setConfirmBulkDelete(false)
+            setSelectionMode(false)
+          })
+        }
+        return
+      }
+
+      if (entries.length === 0) return
+
+      const getGridCols = () => {
+        if (viewMode !== 'grid' || !gridRef.current) return 1
+        const cols = window
+          .getComputedStyle(gridRef.current)
+          .gridTemplateColumns.split(' ')
+          .filter(Boolean).length
+        return Math.max(1, cols)
+      }
+
+      let nextIdx: number | null = null
+      if (e.key === 'ArrowRight') {
+        nextIdx = focusIndex === null ? 0 : Math.min(entries.length - 1, focusIndex + 1)
+      } else if (e.key === 'ArrowLeft') {
+        nextIdx = focusIndex === null ? entries.length - 1 : Math.max(0, focusIndex - 1)
+      } else if (e.key === 'ArrowDown') {
+        const step = getGridCols()
+        nextIdx = focusIndex === null ? 0 : Math.min(entries.length - 1, focusIndex + step)
+      } else if (e.key === 'ArrowUp') {
+        const step = getGridCols()
+        nextIdx =
+          focusIndex === null ? entries.length - 1 : Math.max(0, focusIndex - step)
+      }
+
+      if (nextIdx !== null) {
+        e.preventDefault()
+        selectRangeTo(nextIdx, e.shiftKey)
       }
     }
     const onClick = () => {
       setContextMenu(null)
       setEmptyMenu(null)
     }
-    window.addEventListener('keydown', onEsc)
+    window.addEventListener('keydown', onKeyDown)
     window.addEventListener('click', onClick)
     return () => {
-      window.removeEventListener('keydown', onEsc)
+      window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('click', onClick)
     }
   }, [
@@ -89,6 +178,20 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
     contextMenu,
     emptyMenu,
     mobileDrawerOpen,
+    confirmBulkDelete,
+    deletingBulk,
+    selectedPaths,
+    selectionMode,
+    newFolderMode,
+    newFileMode,
+    renameTarget,
+    entries.length,
+    viewMode,
+    focusIndex,
+    selectAll,
+    selectRangeTo,
+    clearSelection,
+    deleteEntries,
     onClose,
   ])
 
@@ -189,8 +292,69 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
               onClose={onClose}
             />
 
-            <div className="px-4 md:px-7 pb-3 flex items-center justify-between text-xs text-slate-400">
-              <span>Total {entries.length} items</span>
+            <div className="px-4 md:px-7 pb-3 flex items-center justify-between gap-2 text-xs text-slate-400 min-h-[32px]">
+              {selectedPaths.size > 0 || selectionMode ? (
+                <div className="flex items-center flex-wrap gap-2">
+                  <span className="text-blue-300 font-semibold">
+                    {selectedPaths.size} selected
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearSelection()
+                      setSelectionMode(false)
+                      setConfirmBulkDelete(false)
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-[#151e32] hover:bg-[#1e293b] text-slate-300 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <X className="h-3 w-3" />
+                    Clear
+                  </button>
+                  {selectedPaths.size > 0 && (
+                    <button
+                      type="button"
+                      disabled={deletingBulk}
+                      onClick={async () => {
+                        if (!confirmBulkDelete) {
+                          setConfirmBulkDelete(true)
+                          return
+                        }
+                        setDeletingBulk(true)
+                        await deleteEntries(Array.from(selectedPaths))
+                        setDeletingBulk(false)
+                        setConfirmBulkDelete(false)
+                        setSelectionMode(false)
+                      }}
+                      className={`px-3 py-1 rounded-lg inline-flex items-center gap-1.5 font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+                        confirmBulkDelete
+                          ? 'bg-red-600 hover:bg-red-500 text-white'
+                          : 'bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/30'
+                      }`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {deletingBulk
+                        ? 'Deleting...'
+                        : confirmBulkDelete
+                          ? `Confirm delete ${selectedPaths.size}?`
+                          : `Delete (${selectedPaths.size})`}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="flex items-center gap-3">
+                  <span>Total {entries.length} items</span>
+                  {entries.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectionMode(true)}
+                      className="px-2 py-0.5 rounded-md bg-[#151e32] hover:bg-[#1e293b] text-slate-300 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <CheckSquare className="h-3 w-3" />
+                      Select
+                    </button>
+                  )}
+                </div>
+              )}
               {copiedToast && (
                 <span className="text-emerald-400 font-medium">
                   Path copied to clipboard
@@ -277,12 +441,29 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
 
             <FilesView
               entries={entries}
-              selectedPath={selected?.path ?? null}
+              selectedPaths={selectedPaths}
+              focusIndex={focusIndex}
+              selectionMode={selectionMode}
               viewMode={viewMode}
-              onSelect={setSelected}
+              gridRef={gridRef}
+              onSelect={(idx, e) => {
+                selectEntry(idx, {
+                  ctrl: e.shiftKey || e.ctrlKey || e.metaKey || selectionMode,
+                })
+              }}
+              onClearSelection={() => {
+                if (selectedPaths.size > 0) clearSelection()
+                if (selectionMode) setSelectionMode(false)
+              }}
+              onLongPressSelect={(idx) => {
+                setSelectionMode(true)
+                selectEntry(idx, { ctrl: true })
+              }}
               onOpen={handleOpenEntry}
               onEntryContextMenu={(entry, e) => {
-                setSelected(entry)
+                if (!selectedPaths.has(entry.path)) {
+                  setSingleSelection(entry)
+                }
                 setEmptyMenu(null)
                 setContextMenu({
                   entry,
@@ -305,6 +486,9 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
       {contextMenu && (
         <FileItemContextMenu
           entry={contextMenu.entry}
+          selectedCount={
+            selectedPaths.has(contextMenu.entry.path) ? selectedPaths.size : 1
+          }
           x={contextMenu.x}
           y={contextMenu.y}
           onClose={() => setContextMenu(null)}
@@ -316,6 +500,10 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
           }}
           onCopy={copyEntry}
           onDelete={deleteEntry}
+          onDeleteSelected={async () => {
+            await deleteEntries(Array.from(selectedPaths))
+            setSelectionMode(false)
+          }}
         />
       )}
 
@@ -334,6 +522,7 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
           }}
           onUploadFiles={() => uploadRef.current?.click()}
           onUploadFolder={() => folderUploadRef.current?.click()}
+          onSelectAll={entries.length > 0 ? selectAll : undefined}
           onRefresh={() => loadDir(currentPath)}
         />
       )}
