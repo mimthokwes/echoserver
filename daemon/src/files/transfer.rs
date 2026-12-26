@@ -185,7 +185,7 @@ pub async fn preview_handler(
     }
 
     let is_thumb = matches!(query.thumb.as_deref(), Some("1" | "true"));
-    let thumbs_dir = state.config.resolved_state_dir().join("thumbs");
+    let thumbs_dir = state.config.resolved_cache_dir().join("thumbs");
     if is_thumb && mime != "image/svg+xml" && !is_inside_thumbs_dir(&thumbs_dir, &file_path) {
         return serve_thumbnail(&thumbs_dir, &file_path).await;
     }
@@ -301,25 +301,40 @@ fn build_thumb_cache_path(thumbs_dir: &Path, file_path: &Path) -> Option<PathBuf
     Some(thumbs_dir.join(format!("{:016x}.jpg", hasher.finish())))
 }
 
+const MAX_THUMB_CACHE_BYTES: u64 = 50 * 1024 * 1024;
+
 fn prune_thumb_cache(thumbs_dir: &Path, high_water: usize, target: usize) {
     let Ok(rd) = std::fs::read_dir(thumbs_dir) else {
         return;
     };
-    let mut items: Vec<(std::time::SystemTime, PathBuf)> = rd
+    let mut items: Vec<(std::time::SystemTime, u64, PathBuf)> = rd
         .flatten()
         .filter_map(|e| {
-            let mtime = e.metadata().ok()?.modified().ok()?;
-            Some((mtime, e.path()))
+            let meta = e.metadata().ok()?;
+            let mtime = meta.modified().ok()?;
+            Some((mtime, meta.len(), e.path()))
         })
         .collect();
 
-    if items.len() <= high_water {
+    let mut total_bytes: u64 = items.iter().map(|(_, len, _)| *len).sum();
+    if items.len() <= high_water && total_bytes <= MAX_THUMB_CACHE_BYTES {
         return;
     }
-    items.sort_by_key(|(t, _)| *t);
-    let to_remove = items.len().saturating_sub(target);
-    for (_, path) in items.into_iter().take(to_remove) {
-        let _ = std::fs::remove_file(path);
+
+    items.sort_by_key(|(t, _, _)| *t);
+    let min_to_remove = if items.len() > high_water {
+        items.len().saturating_sub(target)
+    } else {
+        0
+    };
+
+    for (idx, (_, len, path)) in items.into_iter().enumerate() {
+        if idx >= min_to_remove && total_bytes <= MAX_THUMB_CACHE_BYTES {
+            break;
+        }
+        if std::fs::remove_file(path).is_ok() {
+            total_bytes = total_bytes.saturating_sub(len);
+        }
     }
 }
 

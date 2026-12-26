@@ -105,12 +105,14 @@ async fn main() {
 
     let cfg = AppConfig::parse();
     let state_dir = cfg.resolved_state_dir();
+    let cache_dir = cfg.resolved_cache_dir();
     let _ = std::fs::create_dir_all(cfg.data_dir.join("Stacks"));
     let _ = std::fs::create_dir_all(cfg.data_dir.join("Downloads"));
     let _ = std::fs::create_dir_all(cfg.data_dir.join("Media"));
     let canonical_data_dir =
         std::fs::canonicalize(&cfg.data_dir).unwrap_or_else(|_| cfg.data_dir.clone());
 
+    migrate_legacy_state_dir(&cfg.data_dir, &state_dir);
     let db = Db::open(&state_dir).expect("failed to initialize database");
     let jwt_secret = db
         .get_or_create_jwt_secret()
@@ -145,10 +147,11 @@ async fn main() {
         addr
     );
     tracing::info!(
-        "Data dir: {:?} | Stacks dir: {:?} | State dir: {:?}",
+        "Data dir: {:?} | Stacks dir: {:?} | State dir: {:?} | Cache dir: {:?}",
         cfg.data_dir,
         cfg.resolved_stacks_dir(),
-        state_dir
+        state_dir,
+        cache_dir
     );
 
     let public_api = Router::new()
@@ -256,4 +259,46 @@ async fn main() {
 async fn shutdown_signal() {
     let _ = tokio::signal::ctrl_c().await;
     tracing::info!("Shutdown signal received, stopping echoserverd...");
+}
+
+/// Moves persistent state files from legacy `<data_dir>/.echoserver` into `state_dir` once.
+fn migrate_legacy_state_dir(data_dir: &std::path::Path, state_dir: &std::path::Path) {
+    let legacy_dir = data_dir.join(".echoserver");
+    if legacy_dir == state_dir || !legacy_dir.is_dir() {
+        return;
+    }
+    if state_dir.join("echoserver.db").exists() {
+        return;
+    }
+    if std::fs::create_dir_all(state_dir).is_err() {
+        return;
+    }
+
+    for name in ["echoserver.db", "echoserver.db-wal", "echoserver.db-shm", "wallpaper.bin"] {
+        let src = legacy_dir.join(name);
+        if src.is_file() {
+            let dst = state_dir.join(name);
+            if let Err(e) = move_file_with_fallback(&src, &dst) {
+                tracing::warn!("Failed to migrate {:?} to {:?}: {}", src, dst, e);
+            }
+        }
+    }
+
+    let legacy_thumbs = legacy_dir.join("thumbs");
+    if legacy_thumbs.is_dir() {
+        let _ = std::fs::remove_dir_all(&legacy_thumbs);
+    }
+    let _ = std::fs::remove_dir(&legacy_dir);
+    tracing::info!("Migrated EchoServer state from {:?} to {:?}", legacy_dir, state_dir);
+}
+
+fn move_file_with_fallback(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()> {
+    match std::fs::rename(src, dst) {
+        Ok(()) => Ok(()),
+        Err(_) => {
+            std::fs::copy(src, dst)?;
+            std::fs::remove_file(src)?;
+            Ok(())
+        }
+    }
 }

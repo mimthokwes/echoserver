@@ -21,9 +21,13 @@ pub struct AppConfig {
     #[arg(long, env = "ECHOSERVER_STACKS_DIR")]
     pub stacks_dir: Option<PathBuf>,
 
-    /// Directory for EchoServer state/database (defaults to <data_dir>/.echoserver)
+    /// Directory for EchoServer state/database (defaults to /var/lib/echoserver, or <data_dir>/.echoserver in non-root dev)
     #[arg(long, env = "ECHOSERVER_STATE_DIR")]
     pub state_dir: Option<PathBuf>,
+
+    /// Directory for EchoServer temporary caches like thumbnails (defaults to /var/cache/echoserver, or system temp dir in non-root dev)
+    #[arg(long, env = "ECHOSERVER_CACHE_DIR")]
+    pub cache_dir: Option<PathBuf>,
 }
 
 impl AppConfig {
@@ -34,8 +38,43 @@ impl AppConfig {
     }
 
     pub fn resolved_state_dir(&self) -> PathBuf {
-        self.state_dir
-            .clone()
-            .unwrap_or_else(|| self.data_dir.join(".echoserver"))
+        if let Some(ref dir) = self.state_dir {
+            return dir.clone();
+        }
+        let system_dir = PathBuf::from("/var/lib/echoserver");
+        if is_dir_writable(&system_dir) {
+            return system_dir;
+        }
+        self.data_dir.join(".echoserver")
+    }
+
+    pub fn resolved_cache_dir(&self) -> PathBuf {
+        if let Some(ref dir) = self.cache_dir {
+            return dir.clone();
+        }
+        let system_dir = PathBuf::from("/var/cache/echoserver");
+        if is_dir_writable(&system_dir) {
+            return system_dir;
+        }
+        std::env::temp_dir().join("echoserver-cache")
+    }
+}
+
+/// Checks whether a system directory exists or can be created and written to by the current user.
+fn is_dir_writable(dir: &std::path::Path) -> bool {
+    if !dir.exists() && std::fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let probe = dir.join(format!(".echoserver-write-probe-{}", std::process::id()));
+    match std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&probe)
+    {
+        Ok(_) => {
+            let _ = std::fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
     }
 }
