@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, Check, Power, RefreshCw } from 'lucide-react'
+import { Activity, ArrowDown, ArrowUp, Check, Power, RefreshCw, Trash2 } from 'lucide-react'
+import { apiFetch } from '../../../api/client'
 import { useSystemStream } from '../../../hooks/useSystemStream'
 import type { AppsListResponse } from '../../../types/app'
-import { formatBytesPerSec, formatGB, formatUptime } from '../../../utils/format'
+import { formatBytesPerSec, formatFileSize, formatGB, formatUptime } from '../../../utils/format'
 import { AppIcon } from '../../AppIcon'
 import { CircularGauge } from '../../CircularGauge'
 
@@ -11,6 +12,8 @@ interface MobileSystemViewProps {
   appsData: AppsListResponse | null
   onOpenStats: () => void
   onRefresh: () => void
+  onNotice: (msg: string) => void
+  onError: (msg: string) => void
 }
 
 const RAM_BAR_STEPS = [10, 13, 16, 19, 22, 25, 28]
@@ -29,9 +32,36 @@ export function MobileSystemView({
   appsData,
   onOpenStats,
   onRefresh,
+  onNotice,
+  onError,
 }: MobileSystemViewProps) {
   const sys = useSystemStream()
   const [now, setNow] = useState(() => new Date())
+  const [pruning, setPruning] = useState(false)
+
+  const handlePruneImages = async () => {
+    if (pruning) return
+    setPruning(true)
+    try {
+      const res = await apiFetch<{
+        ok: boolean
+        deleted_count: number
+        reclaimed_bytes: number
+      }>('/api/apps/images/prune', { method: 'POST' })
+      if (res.deleted_count > 0) {
+        const plural = res.deleted_count === 1 ? 'image' : 'images'
+        onNotice(
+          `Pruned ${res.deleted_count} unused ${plural} (freed ${formatFileSize(res.reclaimed_bytes)})`,
+        )
+      } else {
+        onNotice('No unused images to prune')
+      }
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Failed to prune images')
+    } finally {
+      setPruning(false)
+    }
+  }
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 15_000)
@@ -106,24 +136,6 @@ export function MobileSystemView({
             }
           />
         </div>
-
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onOpenStats}
-            className="h-11 px-4 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] text-xs font-semibold text-white transition-colors cursor-pointer"
-          >
-            Live Stats
-          </button>
-          <button
-            type="button"
-            onClick={onRefresh}
-            className="h-11 px-4 rounded-full border border-[#334155] bg-[#1e293b] hover:bg-[#273549] text-xs font-semibold text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Refresh
-          </button>
-        </div>
       </section>
 
       {/* 2-Column Memory & Storage */}
@@ -186,6 +198,38 @@ export function MobileSystemView({
           </div>
         </div>
       </div>
+
+      {/* Quick Actions */}
+      <section className="rounded-2xl border border-[#24324a] bg-[#151e32]/85 p-2.5 grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          onClick={onOpenStats}
+          className="h-11 px-2.5 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+        >
+          <Activity className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">Live Stats</span>
+        </button>
+        <button
+          type="button"
+          onClick={onRefresh}
+          className="h-11 px-2.5 rounded-xl border border-[#334155] bg-[#1e293b] hover:bg-[#273549] text-xs font-semibold text-slate-200 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+        >
+          <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">Refresh</span>
+        </button>
+        <button
+          type="button"
+          onClick={handlePruneImages}
+          disabled={pruning}
+          className="h-11 px-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 disabled:opacity-60 text-xs font-semibold text-amber-300 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+        >
+          <Trash2
+            className={`h-3.5 w-3.5 shrink-0 ${pruning ? 'animate-pulse' : ''}`}
+            aria-hidden="true"
+          />
+          <span className="truncate">{pruning ? 'Pruning...' : 'Prune Img'}</span>
+        </button>
+      </section>
 
       {/* Docker Containers List */}
       <section className="flex flex-col gap-2">

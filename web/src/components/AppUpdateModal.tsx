@@ -339,20 +339,22 @@ export function AppUpdateModal({
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-2 pt-1">
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
           {!checking && !updating && (
             <Button
               variant="secondary"
               size="md"
+              className="px-3 sm:px-4 text-xs sm:text-sm"
               onClick={() => runCheck(app)}
             >
-              <RefreshCw className="h-3.5 w-3.5" />
+              <RefreshCw className="h-3.5 w-3.5 shrink-0" />
               Re-check
             </Button>
           )}
           <Button
             variant="secondary"
             size="md"
+            className="px-3 sm:px-4 text-xs sm:text-sm"
             disabled={updating}
             onClick={onClose}
           >
@@ -361,10 +363,11 @@ export function AppUpdateModal({
           <Button
             variant="primary"
             size="md"
+            className="px-3 sm:px-4 text-xs sm:text-sm"
             disabled={checking || updating || selected.size === 0}
             onClick={handleApplySelected}
           >
-            <Download className="h-3.5 w-3.5" />
+            <Download className="h-3.5 w-3.5 shrink-0" />
             {updating
               ? 'Updating...'
               : `Update${selected.size > 0 ? ` (${selected.size})` : ''}`}

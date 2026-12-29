@@ -190,6 +190,7 @@ async fn main() {
             "/apps",
             get(apps::list_apps_handler).post(apps::create_app_handler),
         )
+        .route("/apps/images/prune", post(apps::prune_images_handler))
         .route("/apps/{id}/action", post(apps::app_action_handler))
         .route(
             "/apps/{id}/check-update",

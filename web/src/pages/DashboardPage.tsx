@@ -23,6 +23,8 @@ import {
 } from '../components/organisms/dashboard/MobileBottomNav'
 import { MobileSystemView } from '../components/organisms/dashboard/MobileSystemView'
 import { MobileSettingsView } from '../components/organisms/dashboard/MobileSettingsView'
+import { ToastContainer } from '../components/ui/ToastContainer'
+import { useToast } from '../hooks/useToast'
 import { resolveWallpaperUrl } from '../constants/wallpapers'
 import { useApps } from '../hooks/useApps'
 import type { AppSummary } from '../types/app'
@@ -106,15 +108,13 @@ export function DashboardPage({
   const [filesOpen, setFilesOpen] = useState(false)
   const [wallpaperModalOpen, setWallpaperModalOpen] = useState(false)
   const [bgMenu, setBgMenu] = useState<{ x: number; y: number } | null>(null)
-  const [toastError, setToastError] = useState<string | null>(null)
-  const [toastNotice, setToastNotice] = useState<string | null>(null)
+  const {
+    items: toasts,
+    success: showNotice,
+    error: showError,
+    dismiss: dismissToast,
+  } = useToast()
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null)
-
-  useEffect(() => {
-    if (!toastNotice) return
-    const timer = window.setTimeout(() => setToastNotice(null), 4000)
-    return () => window.clearTimeout(timer)
-  }, [toastNotice])
   const [mobileTab, setMobileTab] = useState<MobileTab>('apps')
   const searchRef = useRef<HTMLInputElement>(null)
 
@@ -254,35 +254,9 @@ export function DashboardPage({
             onActionComplete={refreshApps}
             onManageApp={setManagedApp}
             onCheckUpdateApp={setUpdateCheckApp}
-            onError={setToastError}
-            onNotice={setToastNotice}
+            onError={showError}
+            onNotice={showNotice}
           />
-
-          {toastNotice && !toastError && (
-            <div className="fixed bottom-5 right-5 z-50 rounded-xl border border-emerald-500/30 bg-[#111827] px-4 py-2.5 text-xs text-emerald-300 shadow-2xl flex items-center gap-3">
-              <span>{toastNotice}</span>
-              <button
-                type="button"
-                onClick={() => setToastNotice(null)}
-                className="text-slate-400 hover:text-slate-200 cursor-pointer"
-              >
-                ×
-              </button>
-            </div>
-          )}
-
-          {toastError && (
-            <div className="fixed bottom-5 right-5 z-50 rounded-xl border border-red-500/30 bg-[#111827] px-4 py-2.5 text-xs text-red-300 shadow-2xl flex items-center gap-3">
-              <span>{toastError}</span>
-              <button
-                type="button"
-                onClick={() => setToastError(null)}
-                className="text-slate-400 hover:text-slate-200 cursor-pointer"
-              >
-                ×
-              </button>
-            </div>
-          )}
         </main>
 
         {mobileTab === 'system' && (
@@ -291,6 +265,8 @@ export function DashboardPage({
             appsData={appsData}
             onOpenStats={() => setStatsOpen(true)}
             onRefresh={refreshApps}
+            onNotice={showNotice}
+            onError={showError}
           />
         )}
 
@@ -302,11 +278,13 @@ export function DashboardPage({
             onOpenWallpaper={() => setWallpaperModalOpen(true)}
             onUsernameUpdated={onUsernameUpdated}
             onLogout={onLogout}
-            onError={setToastError}
+            onError={showError}
             onUpdateAvailable={setUpdateInfo}
           />
         )}
       </div>
+
+      <ToastContainer items={toasts} onDismiss={dismissToast} />
 
       <Suspense fallback={null}>
         {managedApp && (
@@ -323,7 +301,7 @@ export function DashboardPage({
             onClose={() => setUpdateCheckApp(null)}
             onUpdated={(msg) => {
               refreshApps()
-              if (msg) setToastNotice(msg)
+              if (msg) showNotice(msg)
             }}
           />
         )}

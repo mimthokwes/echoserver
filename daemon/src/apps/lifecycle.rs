@@ -17,7 +17,7 @@ use bollard::{
         Config as ContainerConfig, CreateContainerOptions, ListContainersOptions,
         NetworkingConfig, RemoveContainerOptions,
     },
-    image::CreateImageOptions,
+    image::{CreateImageOptions, PruneImagesOptions},
     secret::EndpointSettings,
 };
 use futures_util::{StreamExt, future::join_all};
@@ -1123,6 +1123,42 @@ pub async fn create_app_handler(
         Err(e) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({ "error": e })),
+        )
+            .into_response(),
+    }
+}
+
+/// Prune unused (dangling) Docker images, equivalent to `docker image prune -f`.
+pub async fn prune_images_handler(State(state): State<AppState>) -> impl IntoResponse {
+    let Some(ref docker) = state.docker else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(serde_json::json!({ "error": "Docker daemon is not available" })),
+        )
+            .into_response();
+    };
+
+    match docker.prune_images(None::<PruneImagesOptions<String>>).await {
+        Ok(res) => {
+            let deleted_count = res
+                .images_deleted
+                .as_ref()
+                .map(|items| items.iter().filter(|item| item.deleted.is_some()).count())
+                .unwrap_or(0);
+            let reclaimed_bytes = res.space_reclaimed.unwrap_or(0).max(0) as u64;
+            (
+                StatusCode::OK,
+                Json(serde_json::json!({
+                    "ok": true,
+                    "deleted_count": deleted_count,
+                    "reclaimed_bytes": reclaimed_bytes,
+                })),
+            )
+                .into_response()
+        }
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": format!("Failed to prune images: {e}") })),
         )
             .into_response(),
     }
