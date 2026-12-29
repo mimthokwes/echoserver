@@ -65,7 +65,7 @@ export function AppsGrid({
       </div>
 
       <div className="md:flex-1 md:min-h-0 md:overflow-y-auto pr-1">
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 content-start pb-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 content-start pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-2">
           {showFilesCard && <FilesAppCard onClick={onOpenFiles} />}
 
           {apps.map((app) => (

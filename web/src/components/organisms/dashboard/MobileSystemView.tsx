@@ -92,7 +92,7 @@ export function MobileSystemView({
   const containers = appsData?.containers ?? []
 
   return (
-    <div className="md:hidden flex flex-col gap-3">
+    <div className="md:hidden flex flex-col gap-3 pb-[calc(7rem+env(safe-area-inset-bottom))]">
       {/* Host Hero Card */}
       <section className="rounded-2xl border border-[#24324a] bg-[#151e32]/85 p-4 flex flex-col gap-3.5">
         <div className="flex items-center justify-between gap-2">

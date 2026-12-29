@@ -339,7 +339,7 @@ export function AppUpdateModal({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+        <div className="flex items-center justify-end gap-2 pt-1">
           {!checking && !updating && (
             <Button
               variant="secondary"
@@ -351,15 +351,6 @@ export function AppUpdateModal({
               Re-check
             </Button>
           )}
-          <Button
-            variant="secondary"
-            size="md"
-            className="px-3 sm:px-4 text-xs sm:text-sm"
-            disabled={updating}
-            onClick={onClose}
-          >
-            Close
-          </Button>
           <Button
             variant="primary"
             size="md"

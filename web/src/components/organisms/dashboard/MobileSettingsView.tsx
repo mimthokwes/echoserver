@@ -168,7 +168,7 @@ export function MobileSettingsView({
   }
 
   return (
-    <div className="md:hidden flex flex-col gap-3 pb-4 shrink-0">
+    <div className="md:hidden flex flex-col gap-3 pb-[calc(7rem+env(safe-area-inset-bottom))] shrink-0">
       {/* Account Profile Card */}
       <button
         type="button"

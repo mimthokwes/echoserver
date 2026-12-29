@@ -228,7 +228,7 @@ export function DashboardPage({
         onUpdateAvailable={setUpdateInfo}
       />
 
-      <div className="flex-1 min-h-0 px-4 md:px-6 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-5 pt-2 md:pt-1 flex flex-col md:flex-row gap-6 max-w-7xl w-full mx-auto overflow-y-auto overscroll-contain md:overflow-hidden">
+      <div className="flex-1 min-h-0 px-4 md:px-6 pb-2 md:pb-5 pt-2 md:pt-1 flex flex-col md:flex-row gap-6 max-w-7xl w-full mx-auto overflow-y-auto overscroll-contain md:overflow-hidden">
         <div className="hidden md:flex md:shrink-0">
           <DashboardSidebar
             appsData={appsData}
