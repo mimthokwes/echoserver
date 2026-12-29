@@ -237,7 +237,7 @@ export function DashboardPage({
         </div>
 
         <main
-          className={`flex-1 min-w-0 min-h-0 flex-col ${
+          className={`shrink-0 md:shrink md:flex-1 min-w-0 md:min-h-0 flex-col ${
             mobileTab === 'apps' ? 'flex' : 'hidden md:flex'
           }`}
         >
