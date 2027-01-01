@@ -1,5 +1,6 @@
-import { useRef, type MouseEvent } from 'react'
+import type { MouseEvent } from 'react'
 import { Check } from 'lucide-react'
+import { useFileItemInteractions } from '../../hooks/useFileItemInteractions'
 import type { FileEntry } from '../../types/files'
 import { formatFileSize } from '../../utils/format'
 import { FileGlyph, FolderGlyph } from '../FileIcons'
@@ -25,45 +26,19 @@ export function FileItemCard({
   onContextMenu,
   onLongPress,
 }: FileItemCardProps) {
-  const pressTimerRef = useRef<number | null>(null)
-  const longPressedRef = useRef(false)
-
-  function clearPressTimer() {
-    if (pressTimerRef.current !== null) {
-      window.clearTimeout(pressTimerRef.current)
-      pressTimerRef.current = null
-    }
-  }
+  const interactionProps = useFileItemInteractions({
+    selectionMode,
+    onSelect,
+    onOpen,
+    onContextMenu,
+    onLongPress,
+  })
 
   return (
     <button
       type="button"
       data-file-item="true"
-      onClick={(e) => {
-        e.stopPropagation()
-        if (longPressedRef.current) {
-          longPressedRef.current = false
-          return
-        }
-        onSelect(e)
-      }}
-      onDoubleClick={(e) => {
-        e.stopPropagation()
-        onOpen()
-      }}
-      onContextMenu={onContextMenu}
-      onTouchStart={() => {
-        if (!onLongPress) return
-        longPressedRef.current = false
-        clearPressTimer()
-        pressTimerRef.current = window.setTimeout(() => {
-          longPressedRef.current = true
-          onLongPress()
-        }, 450)
-      }}
-      onTouchMove={clearPressTimer}
-      onTouchEnd={clearPressTimer}
-      onTouchCancel={clearPressTimer}
+      {...interactionProps}
       className={`group relative rounded-2xl border p-3 flex flex-col items-center text-center transition-colors cursor-pointer select-none ${
         selected
           ? 'border-[#2563eb] bg-[#172554]/60'

@@ -77,6 +77,10 @@ export function FilesManagerModal({ open, onClose }: FilesManagerModalProps) {
   }, [selectedPaths, open])
 
   useEffect(() => {
+    setSelectionMode(false)
+  }, [currentPath])
+
+  useEffect(() => {
     if (!open || previewImage || editingFile) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
